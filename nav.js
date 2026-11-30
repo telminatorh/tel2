@@ -118,11 +118,13 @@ if (!document.querySelector('script[src$="veerud.js"]')) { const s = document.cr
   const here = vaade ? file + '?vaade=' + vaade.toLowerCase() : file;   // nt ulevaade.html?vaade=allhange = oma menüüpunkt
   let nav, top, role = null;
 
-  function build() {
-    nav = document.getElementById('tn');
+  // el = menüü koht (vaikimisi #tn ülaribal .top sees). Tööde lehel (oma ülariba, 30.11) annab leht koha ise: TelNav.ehita(el) – siis ainult ☰ + kiirnupud.
+  function build(el) {
+    if (nav) return;
+    nav = el || document.getElementById('tn');
     if (!nav) return;
     top = nav.closest('.top');
-    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    if (!document.getElementById('tnCss')) { const st = document.createElement('style'); st.id = 'tnCss'; st.textContent = css; document.head.appendChild(st); }
     const cur = PAGES.find((p) => p[0] === here);
     nav.setAttribute('aria-label', 'Lehed');
     nav.innerHTML = '<button type="button" class="tn-btn" aria-expanded="false" aria-haspopup="true">☰ <span>' + (cur ? cur[1] : 'Lehed') + '</span><i class="tn-car">▾</i></button>' +
@@ -139,7 +141,7 @@ if (!document.querySelector('script[src$="veerud.js"]')) { const s = document.cr
     });
     // värskenda (30.11): väike ikoon Avalehe kõrval. Leht võib anda oma värskenduse (window.TelVarskenda, nt ainult andmed uuesti), muidu laetakse leht uuesti.
     // Lehe oma "Värskenda" nupp (#refresh, Ülevaade) muudetakse samaks ikooniks – töötab edasi lehe enda loogikaga.
-    if (!top.querySelector('.tn-ref')) {
+    if (top && !top.querySelector('.tn-ref')) {
       const ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg><span>Värskenda</span>';
       let r = top.querySelector('#refresh');
       if (r) { r.classList.add('tn-ref'); r.innerHTML = ic; r.title = 'Värskenda andmed'; }
@@ -149,17 +151,17 @@ if (!document.querySelector('script[src$="veerud.js"]')) { const s = document.cr
       }
       const lo0 = top.querySelector('#logout'); if (lo0) lo0.before(r); else top.appendChild(r);
     }
-    if (!top.querySelector('.tn-home')) {
+    if (top && !top.querySelector('.tn-home')) {
       const h = document.createElement('a'); h.className = 'tn-home'; h.href = 'index.html?menyy'; h.title = 'Avaleht';
       h.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/></svg><span>Avaleht</span>';
       const lo = top.querySelector('#logout'); if (lo) lo.before(h); else top.appendChild(h);
     }
-    const lo = top.querySelector('#logout');
+    const lo = top && top.querySelector('#logout');
     if (lo && !lo.classList.contains('tn-out')) {
       lo.classList.add('tn-out'); lo.title = 'Logi välja';
       lo.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg><span class="lng">Logi välja</span><span class="lh">Välja</span>';
     }
-    top.querySelectorAll('a.brand[href="index.html"]').forEach((a) => { a.href = 'index.html?menyy'; });   // avalehe nupp = menüü (ilma ?menyy suunab avaleht rolli järgi)
+    if (top) top.querySelectorAll('a.brand[href="index.html"]').forEach((a) => { a.href = 'index.html?menyy'; });   // avalehe nupp = menüü (ilma ?menyy suunab avaleht rolli järgi)
     const btn = nav.querySelector('.tn-btn');
     btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(!nav.classList.contains('open')); });
     document.addEventListener('click', (e) => { if (!nav.contains(e.target)) setOpen(false); });
@@ -201,8 +203,8 @@ if (!document.querySelector('script[src$="veerud.js"]')) { const s = document.cr
     } catch (e) { /* võrguviga – jääb brauseri valik */ }
   }
 
-  window.TelNav = { roll(r) { const uus = role !== r; role = r; if (uus) kiir = kiirLs(); apply(); if (uus) kiirLae(); } };
+  window.TelNav = { roll(r) { const uus = role !== r; role = r; if (uus) kiir = kiirLs(); apply(); if (uus) kiirLae(); }, ehita(el) { build(el); } };
   // kuupäevad eesti kujul (pp.kk.aaaa) kõigil lehtedel, kus see menüü on
   if (!window.TelKP && !document.querySelector('script[src^="kuupaev.js"]')) { const k = document.createElement('script'); k.src = 'kuupaev.js'; document.head.appendChild(k); }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => build()); else build();
 })();

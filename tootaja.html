@@ -23,6 +23,7 @@
 <script src="prindi.js"></script>
 <script src="teekond.js"></script>
 <script src="veerud.js"></script>
+<script src="nav.js?v=20261130"></script>
 <script src="abi.js" defer></script>
 <style>
   :root {
@@ -165,7 +166,7 @@
     padding: 6px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
   nav.tabs button { border: none; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); min-width: 68px; height: 52px; justify-content: center; }
   nav.tabs button.on { color: var(--accent); }
-  nav.tabs #refTop { display: none; }
+  nav.tabs #refTop, nav.tabs .tn, nav.tabs .tn-kiir { display: none; }
 
   /* detailileht */
   .dim-bg { position: absolute; inset: 0; background: rgba(0, 0, 0, .4); border: none; padding: 0; }
@@ -321,7 +322,20 @@
     nav.tabs button { flex-direction: row; gap: 8px; height: auto; min-width: 0; padding: 0 14px; color: #C6C6C6; font-size: 14px; font-weight: 500; border-bottom: 3px solid transparent; }
     nav.tabs button svg { width: 18px; height: 18px; }
     nav.tabs button.on { color: #FFFFFF; border-bottom-color: #0F62FE; font-weight: 600; }
-    nav.tabs #refTop { display: flex; margin-left: auto; }   /* 30.11: värskenda Avalehe kõrval (ainult arvutis; telefonis ↻ Tänase plaani real) */
+    nav.tabs #refTop { display: flex; margin-left: auto; }
+    /* kontori ☰ menüü + kiirnupud (nav.js, 30.11) – tabide nupu stiil ei tohi neile minna */
+    nav.tabs .tn { display: block; align-self: center; margin-right: 6px; }
+    nav.tabs .tn-kiir { display: flex; border-right: 1px solid #393939; margin-right: 6px; }
+    nav.tabs .tn-kiir a span { display: none; }
+    nav.tabs .tn .tn-btn { flex-direction: row; height: 32px; padding: 0 12px; border: 1px solid #6F6F6F; color: #F4F4F4; font-size: 14px; font-weight: 600; }
+    nav.tabs .tn .tn-st { flex-direction: row; justify-content: center; padding: 0; border: 0; min-width: 34px; font-size: 16px; font-weight: 400; color: #6F6F6F; }
+    nav.tabs .tn .tn-st.on { color: #F1C21B; }
+    nav.tabs .brand { margin-right: 12px; white-space: nowrap; }
+    nav.tabs .tn-kiir { flex-shrink: 0; }
+    nav.tabs.kontor button { padding: 0 10px; }
+    nav.tabs.kontor #refTop, nav.tabs.kontor #home, nav.tabs.kontor #logout { font-size: 0; gap: 0; }   /* kontoris ruumi kokkuhoid: ainult ikoon (nimi hõljuksildil) */
+    nav.tabs.kontor #home { margin-left: 0; }
+    @media (max-width: 1250px) { nav.tabs.kontor button:not(.tn-btn):not(.tn-st):not(.on) { font-size: 0; gap: 0; } }   /* kitsas arvuti: tabid ainult ikoonina, aktiivne nimega */   /* 30.11: värskenda Avalehe kõrval (ainult arvutis; telefonis ↻ Tänase plaani real) */
     header.top { flex-direction: row; align-items: center; gap: 24px; padding: 16px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
     header.top .titlerow { width: 360px; flex-shrink: 0; }
     header.top .plan { flex-grow: 1; }
@@ -931,6 +945,8 @@ async function enter(user) {
     $('tabTabel').classList.remove('hidden'); $('tabStat').classList.remove('hidden');
     document.querySelector('nav.tabs').classList.add('many');
     $('tabKuu').lastChild.textContent = 'Töötaja kuu';
+    // 30.11: kontor näeb ka Tööde / Lao vaates sama ☰ menüüd ja kiirnuppe nagu teistel lehtedel (nav.js; ainult arvutis)
+    if (window.TelNav && TelNav.ehita && !document.getElementById('tn')) { const n = document.createElement('nav'); n.className = 'tn'; n.id = 'tn'; document.querySelector('nav.tabs .brand').after(n); TelNav.ehita(n); TelNav.roll(me.roll); n.parentElement.classList.add('kontor'); n.parentElement.querySelectorAll(':scope > button').forEach((b) => { if (!b.title) b.title = b.textContent.trim(); }); $('logout').title = 'Logi välja'; }
   }
   document.querySelector('nav.tabs').classList.add('many');
   const d = new Date(); $('dateTxt').textContent = '· ' + PAEVAD[d.getDay()].toLowerCase() + ', ' + d.getDate() + '. ' + KUUD[d.getMonth()];
