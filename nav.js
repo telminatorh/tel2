@@ -33,6 +33,31 @@ if (!document.querySelector('script[src$="veerud.js"]')) { const s = document.cr
     ['admin.html', 'Kontor', ['admin'], 'Juhtimine']
   ];
   const GROUPS = ['Tootmine', 'Müük', 'Ost', 'Juhtimine'];
+  // kiirnupud (30.11): kasutaja valib menüüs ☆ – need lehed on ikoonidena ülaribal ☰ kõrval. Salvestub kasutaja juurde (kasutaja_seaded 'kiir'), algul rolli järgi.
+  const IC = {
+    'ulevaade.html': '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+    'tootaja.html': '<path d="M14.7 6.3a4 4 0 0 0-5.3 5.2L3.5 17.4a1.4 1.4 0 0 0 0 2l1.1 1.1a1.4 1.4 0 0 0 2 0l5.9-5.9a4 4 0 0 0 5.2-5.3l-2.5 2.5-2.3-.4-.4-2.3z"/>',
+    'tellimused.html': '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/><path d="M4 7v14h3" opacity=".6"/>',
+    'ulevaade.html?vaade=allhange': '<circle cx="7" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><path d="M3 20c0-3 2-5 4-5s3 1 5 1 3-1 5-1 4 2 4 5"/>',
+    'ulevaade.html?vaade=alljonks': '<circle cx="8" cy="8" r="3"/><path d="M3 20c0-3 2.2-5 5-5s5 2 5 5"/><path d="M15 6h6M15 10h6M15 14h4"/>',
+    'tootaja.html?vaade=ladu': '<path d="M3 9l9-5 9 5v11H3z"/><path d="M7 20v-7h10v7M7 16.5h10"/>',
+    'ajalugu.html': '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4v4h4"/><path d="M12 7.5V12l3 2"/>',
+    'pakkumised.html': '<path d="M6 3h9l4 4v14H6z"/><path d="M9.5 15.5l5-5M10 10.5h.01M14 15.5h.01"/>',
+    'saatelehed.html': '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+    'arved.html': '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    'reklamatsioonid.html': '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+    'ostutellimused.html': '<path d="M3 4h2.5l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.2a1.5 1.5 0 0 0 1.5-1.2L20.5 8H6.4"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
+    'ostuarved.html': '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/>',
+    'aruanded.html': '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+    'kvaliteet.html': '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+    'ekraan.html': '<rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8.5 20.5h7M12 16.5v4"/>',
+    'admin.html': '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'
+  };
+  const KIIR_VAIKE = { admin: ['ulevaade.html', 'tootaja.html', 'tellimused.html', 'saatelehed.html', 'arved.html'], raamatupidaja: ['arved.html', 'ostuarved.html', 'saatelehed.html', 'aruanded.html'] };
+  const KIIR_LS = 'tel2.kiir';
+  let kiir = null;   // null = pole valinud → rolli järgi (brauseris rolli kaupa meeles, et leht kohe õige oleks; õige väärtus tuleb andmebaasist)
+  const kiirLs = () => { try { const v = JSON.parse(localStorage.getItem(KIIR_LS + '.' + role) || 'null'); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
+  const kiirList = () => (kiir || KIIR_VAIKE[role] || []).filter((f) => { const p = PAGES.find((x) => x[0] === f); return p && role && p[2].includes(role); });
 
   // Lehtede menüü on alati rippmenüü (☰ Praegune leht ▾); arvutis rühmad kõrvuti, telefonis üksteise all.
   const css = `
@@ -53,16 +78,34 @@ if (!document.querySelector('script[src$="veerud.js"]')) { const s = document.cr
   .tn a.on { color: #fff; font-weight: 600; background: #262626; border-left-color: #0F62FE; }
   .tn a:focus-visible, .tn .tn-btn:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
   .tn .tn-g.empty { display: none; }
+  /* kiirnupud ☰ kõrval + ☆ menüüs */
+  .tn .tn-row { display: flex; align-items: stretch; }
+  .tn .tn-row a { flex-grow: 1; }
+  .tn .tn-st { width: 34px; border: 0; background: transparent; color: #6F6F6F; font-size: 16px; cursor: pointer; flex-shrink: 0; padding: 0; }
+  .tn .tn-st:hover { color: #F1C21B; background: #262626; }
+  .tn .tn-st.on { color: #F1C21B; }
+  .tn .tn-row[hidden] { display: none; }
+  .tn-kiir { display: flex; align-self: stretch; align-items: stretch; gap: 0; min-width: 0; overflow: hidden; flex-shrink: 1; margin-left: 4px; }
+  .tn-kiir a { display: flex; align-items: center; gap: 7px; padding: 0 11px; color: #C6C6C6; text-decoration: none; font-size: 13px; font-weight: 500; white-space: nowrap; border-bottom: 3px solid transparent; }
+  .tn-kiir a:hover, .tn-kiir a:focus-visible { color: #fff; background: #262626; outline: none; }
+  .tn-kiir a.on { color: #fff; border-bottom-color: #0F62FE; }
+  .tn-kiir svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  @media (max-width: 1200px) { .tn-kiir a span { display: none; } .tn-kiir a { padding: 0 9px; } }
+  @media (max-width: 600px) { .tn-kiir a:nth-child(n+4) { display: none; } .tn-kiir a { padding: 0 7px; } .tn-kiir { margin-left: 0; } }
   /* Avaleht: maja ikoon ja kiri all (nagu Tööde lehel), "Logi välja" ees */
   .top a.tn-home { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; align-self: stretch; padding: 0 10px; color: #C6C6C6; text-decoration: none; flex-shrink: 0; font-size: 10.5px; font-weight: 600; }
   .top a.tn-home:hover, .top a.tn-home:focus-visible { color: #fff; background: #262626; outline: none; }
-  .top a.tn-home svg { width: 20px; height: 20px; }
+  .top a.tn-home svg, .top button.tn-ref svg { width: 20px; height: 20px; }
+  .top button.tn-ref { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; align-self: stretch; height: auto; min-height: 0; padding: 0 10px; margin: 0;
+    border: 0; border-radius: 0; background: transparent; color: #C6C6C6; font: 600 10.5px/1.2 'IBM Plex Sans', system-ui, sans-serif; flex-shrink: 0; cursor: pointer; }
+  .top button.tn-ref:hover, .top button.tn-ref:focus-visible { color: #fff; background: #262626; outline: none; }
+  .top button.tn-ref:disabled { opacity: .5; }
   /* Logi välja (23.10): sama kuju nagu Avaleht – ikoon + kiri, ei kao telefonis ekraanilt välja */
   .top button.tn-out { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; align-self: stretch; height: auto; min-height: 0; padding: 0 10px; margin: 0;
     border: 0; border-radius: 0; background: transparent; color: #C6C6C6; font: 600 10.5px/1.2 'IBM Plex Sans', system-ui, sans-serif; flex-shrink: 0; cursor: pointer; }
   .top button.tn-out:hover, .top button.tn-out:focus-visible { color: #fff; background: #262626; outline: none; }
   .top button.tn-out svg { width: 20px; height: 20px; }
-  @media (max-width: 480px) { .top button.tn-out span.lng, .top .abi-i { display: none; } .top a.tn-home, .top button.tn-out { padding: 0 7px; } }
+  @media (max-width: 480px) { .top button.tn-out span.lng, .top .abi-i { display: none; } .top a.tn-home, .top button.tn-out, .top button.tn-ref { padding: 0 7px; } .top button.tn-ref span { display: none; } }
   @media (min-width: 481px) { .top button.tn-out span.lh { display: none; } }
   @media (max-width: 700px) { .tn .tn-list { grid-template-columns: 1fr; min-width: 230px; max-height: calc(100dvh - 80px); overflow-y: auto; }
     .tn .tn-g + .tn-g { border-left: none; border-top: 1px solid #333; } }
@@ -84,7 +127,28 @@ if (!document.querySelector('script[src$="veerud.js"]')) { const s = document.cr
     nav.setAttribute('aria-label', 'Lehed');
     nav.innerHTML = '<button type="button" class="tn-btn" aria-expanded="false" aria-haspopup="true">☰ <span>' + (cur ? cur[1] : 'Lehed') + '</span><i class="tn-car">▾</i></button>' +
       '<div class="tn-list">' + GROUPS.map((g) => '<div class="tn-g" data-g="' + g + '"><b>' + g + '</b>' + PAGES.filter((p) => p[3] === g && !p[4]).map((p) =>
-        '<a href="' + p[0] + '" data-p="' + p[0] + '"' + (p[0] === here ? ' class="on" aria-current="page"' : '') + '>' + p[1] + '</a>').join('') + '</div>').join('') + '</div>';
+        '<div class="tn-row" data-row="' + p[0] + '"><a href="' + p[0] + '" data-p="' + p[0] + '"' + (p[0] === here ? ' class="on" aria-current="page"' : '') + '>' + p[1] + '</a>' +
+        '<button type="button" class="tn-st" data-st="' + p[0] + '" aria-label="Kiirnupp ülaribal: ' + p[1] + '">☆</button></div>').join('') + '</div>').join('') + '</div>';
+    const kz = document.createElement('div'); kz.className = 'tn-kiir'; kz.id = 'tnKiir'; nav.after(kz);
+    nav.querySelector('.tn-list').addEventListener('click', (e) => {   // ☆ = lisa / eemalda kiirnupp (menüü jääb lahti)
+      const b = e.target.closest('[data-st]'); if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      const f = b.dataset.st, cur = kiirList();
+      kiir = cur.includes(f) ? cur.filter((x) => x !== f) : PAGES.map((x) => x[0]).filter((x) => x === f || cur.includes(x));   // järjekord nagu menüüs
+      kiirSalvesta(); kiirJoonista();
+    });
+    // värskenda (30.11): väike ikoon Avalehe kõrval. Leht võib anda oma värskenduse (window.TelVarskenda, nt ainult andmed uuesti), muidu laetakse leht uuesti.
+    // Lehe oma "Värskenda" nupp (#refresh, Ülevaade) muudetakse samaks ikooniks – töötab edasi lehe enda loogikaga.
+    if (!top.querySelector('.tn-ref')) {
+      const ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg><span>Värskenda</span>';
+      let r = top.querySelector('#refresh');
+      if (r) { r.classList.add('tn-ref'); r.innerHTML = ic; r.title = 'Värskenda andmed'; }
+      else {
+        r = document.createElement('button'); r.type = 'button'; r.className = 'tn-ref'; r.title = 'Värskenda andmed'; r.innerHTML = ic;
+        r.addEventListener('click', () => { if (typeof window.TelVarskenda === 'function') window.TelVarskenda(); else location.reload(); });
+      }
+      const lo0 = top.querySelector('#logout'); if (lo0) lo0.before(r); else top.appendChild(r);
+    }
     if (!top.querySelector('.tn-home')) {
       const h = document.createElement('a'); h.className = 'tn-home'; h.href = 'index.html?menyy'; h.title = 'Avaleht';
       h.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/></svg><span>Avaleht</span>';
@@ -105,14 +169,39 @@ if (!document.querySelector('script[src$="veerud.js"]')) { const s = document.cr
   function setOpen(v) { nav.classList.toggle('open', v); nav.querySelector('.tn-btn').setAttribute('aria-expanded', v ? 'true' : 'false'); }
   function apply() {
     if (!nav) return;
-    nav.querySelectorAll('a[data-p]').forEach((a) => {
-      const p = PAGES.find((x) => x[0] === a.dataset.p);
-      a.hidden = !role || !p[2].includes(role);
+    nav.querySelectorAll('.tn-row').forEach((row) => {
+      const p = PAGES.find((x) => x[0] === row.dataset.row);
+      row.hidden = !role || !p[2].includes(role);
     });
-    nav.querySelectorAll('.tn-g').forEach((g) => g.classList.toggle('empty', !g.querySelector('a:not([hidden])')));
+    nav.querySelectorAll('.tn-g').forEach((g) => g.classList.toggle('empty', !g.querySelector('.tn-row:not([hidden])')));
+    kiirJoonista();
+  }
+  function kiirJoonista() {
+    const kz = document.getElementById('tnKiir'); if (!kz || !nav) return;
+    const L = kiirList();
+    kz.innerHTML = L.map((f) => { const p = PAGES.find((x) => x[0] === f);
+      return '<a href="' + f + '"' + (f === here ? ' class="on" aria-current="page"' : '') + ' title="' + p[1] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + (IC[f] || '') + '</svg><span>' + p[1] + '</span></a>'; }).join('');
+    nav.querySelectorAll('[data-st]').forEach((b) => { const on = L.includes(b.dataset.st); b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; b.title = on ? 'Eemalda ülaribalt' : 'Lisa ülaribale kiirnupuks'; });
+  }
+  const kiirSb = () => { try { return typeof sb !== 'undefined' && sb && sb.from ? sb : null; } catch (e) { return null; } };   // lehe supabase klient
+  let kiirT = null;
+  function kiirSalvesta() {
+    try { localStorage.setItem(KIIR_LS + '.' + role, JSON.stringify(kiir)); } catch (e) { /* */ }
+    const c = kiirSb(); if (!c) return;
+    clearTimeout(kiirT); kiirT = setTimeout(() => { c.from('kasutaja_seaded').upsert({ voti: 'kiir', vaartus: kiir }, { onConflict: 'profiil_id,voti' }).then(() => {}, () => {}); }, 400);
+  }
+  async function kiirLae() {   // teises arvutis / telefonis tehtud valik (sql 66)
+    const c = kiirSb(); if (!c) return;
+    try {
+      const { data, error } = await c.from('kasutaja_seaded').select('vaartus').eq('voti', 'kiir').maybeSingle();
+      if (error || !data || !Array.isArray(data.vaartus)) return;
+      if (JSON.stringify(data.vaartus) === JSON.stringify(kiir)) return;
+      kiir = data.vaartus; try { localStorage.setItem(KIIR_LS + '.' + role, JSON.stringify(kiir)); } catch (e) { /* */ }
+      kiirJoonista();
+    } catch (e) { /* võrguviga – jääb brauseri valik */ }
   }
 
-  window.TelNav = { roll(r) { role = r; apply(); } };
+  window.TelNav = { roll(r) { const uus = role !== r; role = r; if (uus) kiir = kiirLs(); apply(); if (uus) kiirLae(); } };
   // kuupäevad eesti kujul (pp.kk.aaaa) kõigil lehtedel, kus see menüü on
   if (!window.TelKP && !document.querySelector('script[src^="kuupaev.js"]')) { const k = document.createElement('script'); k.src = 'kuupaev.js'; document.head.appendChild(k); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();

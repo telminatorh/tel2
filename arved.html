@@ -38,6 +38,7 @@
   .btn { height: 36px; padding: 0 14px; border: 1px solid var(--line2); background: var(--panel); font-weight: 600; }
   .btn:hover { border-color: var(--ink); }
   .btn.green { color: var(--done); border-color: var(--done); }
+  .svst { align-self: center; font-size: 12.5px; color: var(--done); white-space: nowrap; } .svst.sv-wait { color: var(--muted); } .svst.sv-err { color: var(--late); font-weight: 600; }   /* 30.11: automaatne salvestamine */
   .btn.del { color: var(--late); } .btn.del:hover { background: #FFF1F1; border-color: var(--late); }   /* 16.11: kustuta / tühista alati üleval staatuse kõrval */
   .err { color: var(--late); font-size: 13px; min-height: 16px; }
   .top { height: 52px; display: flex; align-items: center; gap: 20px; padding: 0 20px; background: #161616; color: #F4F4F4; }
@@ -352,7 +353,7 @@ async function openA(id, noPush) {
     if (isK(data)) data.viide = (rel || [])[0] || null; else data.krediidid = rel || [];
   } else S.noV39 = true;
   if (window.TelLogi) TelLogi.unusta('arved', data.id);
-  S.a = data; S.removed = []; S.dirty = false; $('kpiBox').innerHTML = ''; renderA();
+  S.a = data; S.removed = []; S.dirty = false; S.sv = 'ok'; $('kpiBox').innerHTML = ''; renderA();
 }
 function sums(a) {
   const net = r2(a.arve_read.reduce((s, r) => s + Number(r.kogus) * Number(r.hind || 0), 0));
@@ -370,7 +371,7 @@ function renderA() {
       (X ? '' : '<button type="button" class="btn" id="pdfBtn">PDF</button>') +
       (a.olek === 'valjastatud' && !K && !S.noV39 && canEdit() ? '<button type="button" class="btn" id="kredit" title="Tee selle arve pealt kreeditarve (K-…)">Kreeditarve</button>' : '') +
       (a.olek === 'valjastatud' ? (X ? '' : '<button type="button" class="btn" id="mail">Saada e-postiga</button>') + (st !== 'makstud' ? '<button type="button" class="btn green" id="paid">' + (K ? 'Märgi tagastatuks' : 'Märgi laekunuks') + '</button>' : '') : '') +
-      (E ? '<button type="button" class="btn" id="save">Salvesta</button><button type="button" class="primary" id="issue">Väljasta</button>' : '') + '</div>' +
+      (E ? svHtml() + '<button type="button" class="primary" id="issue">Väljasta</button>' : '') + '</div>' +
     (X ? '<div class="lock"><span>Vana arve Excelist (ridu ja PDF-i uues süsteemis pole). ' + paidTxt(a) + '</span></div>' : '') +
     (K ? '<div class="krinfo"><span>Kreeditarve arvele <b>' + (a.viide ? '<a href="?id=' + a.viide.id + '" data-go="' + a.viide.id + '">' + esc(a.viide.nr) + '</a> (' + fd(a.viide.kuupaev) + ')' : '–') + '</b></span>' +
       (a.rekl_id ? '<span><a href="reklamatsioonid.html?id=' + a.rekl_id + '">Reklamatsioon →</a></span>' : '') +
@@ -404,12 +405,12 @@ function renderA() {
     '<div class="foot">' + (E ? (K ? '' : '<button type="button" class="btn" id="fromSl">+ Lisa saatelehtedelt</button>') + '<button type="button" class="btn" id="addRow">+ Uus rida</button>' : '') +
       '<div class="totals"><span>Summa ilma käibemaksuta</span><b>' + eur(s.net) + '</b><span>Käibemaks ' + kog(a.km_maar) + '%' + (a.km_liik !== 'tavaline' ? ' (' + KMR[a.km_liik] + ')' : '') + '</span><b>' + eur(s.vat) + '</b>' +
       '<span style="font-weight:700;font-size:16px">' + (K ? 'Kreeditarve kokku' : 'Kokku tasuda') + '</span><b style="font-size:16px' + (s.tot < 0 ? ';color:var(--late)' : '') + '">' + eur(s.tot) + ' €</b></div></div>';
-  $('back').onclick = () => { if (S.dirty && !confirm('Salvestamata muudatused lähevad kaotsi. Jätkata?')) return; loadList(); };
-  if ($('pdfBtn')) $('pdfBtn').onclick = async () => { try { if (E && S.dirty && !(await saveA(true))) return; download(await aPdf(S.a), fileName(S.a)); } catch (err) { toast('PDF-i ei saanud teha: ' + err.message, true); } };
+  $('back').onclick = async () => { if (E && !(await svFlush()) && !confirm('Muudatusi ei saanud salvestada. Lahkuda ikkagi?')) return; loadList(); };
+  if ($('pdfBtn')) $('pdfBtn').onclick = async () => { try { if (E && !(await svFlush())) return; download(await aPdf(S.a), fileName(S.a)); } catch (err) { toast('PDF-i ei saanud teha: ' + err.message, true); } };
   if (window.TelLogi && a.id) TelLogi.rida(sb, 'arved', a.id, $('aLogi'));   // sql 59: "muutis X pp.kk hh:mm"
   if ($('mail')) $('mail').onclick = mailA;
   if ($('kredit')) $('kredit').onclick = () => kreditA({});
-  $('main').querySelectorAll('[data-go]').forEach((l) => l.onclick = (e) => { e.preventDefault(); if (S.dirty && !confirm('Salvestamata muudatused lähevad kaotsi. Jätkata?')) return; openA(Number(l.dataset.go)); });
+  $('main').querySelectorAll('[data-go]').forEach((l) => l.onclick = async (e) => { e.preventDefault(); if (E && !(await svFlush()) && !confirm('Muudatusi ei saanud salvestada. Lahkuda ikkagi?')) return; openA(Number(l.dataset.go)); });
   if ($('paid')) $('paid').onclick = payA;
   if ($('reopen')) $('reopen').onclick = async () => { const { error } = await sb.from('arved').update({ olek: 'koostamisel' }).eq('id', a.id); if (error) return toast(error.message, true); openA(a.id, true); };
   if ($('cancelA')) $('cancelA').onclick = async () => { if (!confirm(a.olek === 'koostamisel' ? 'Tühistada mustand ' + a.nr + '? Arve jääb nimekirja („Kõik“) olekuga Tühistatud, read vabanevad uuele arvele. Numbrit uuesti ei kasutata.' : 'Tühistada arve ' + a.nr + '? Selle saatelehe read vabanevad uuele arvele. Numbrit uuesti ei kasutata.')) return;
@@ -419,15 +420,14 @@ function renderA() {
   const tb = $('main').querySelector('table.rows tbody');
   tb.onchange = (e) => { const t = e.target; const k = t.dataset.k; if (!k) return; const r = a.arve_read[Number(t.dataset.i)];
     if (k === 'kogus' || k === 'hind') { const v = num(t.value); if (v === undefined) { toast('Peab olema number', true); t.value = numIn(r[k]); return; } r[k] = v || 0; } else r[k] = t.value;
-    S.dirty = true; readHead(); renderA(); };
-  tb.onclick = (e) => { const d = e.target.closest('[data-del]'); if (!d) return; const i = Number(d.dataset.del); if (a.arve_read[i].id) S.removed.push(a.arve_read[i].id); a.arve_read.splice(i, 1); S.dirty = true; readHead(); renderA(); };
+    readHead(); renderA(); svMark(); };
+  tb.onclick = (e) => { const d = e.target.closest('[data-del]'); if (!d) return; const i = Number(d.dataset.del); if (a.arve_read[i].id) S.removed.push(a.arve_read[i].id); a.arve_read.splice(i, 1); readHead(); renderA(); svMark(); };
   if ($('fromSl')) $('fromSl').onclick = () => { readHead(); pickSl(); };
-  $('addRow').onclick = () => { readHead(); a.arve_read.push(K ? { nimetus: a.keel === 'en' ? 'Credit' : 'Hinnaalandus', kogus: -1, uhik: a.keel === 'en' ? 'pcs' : 'tk', hind: 0, tellimus: '' } : { nimetus: a.keel === 'en' ? 'Transport' : 'Transport', kogus: 1, uhik: a.keel === 'en' ? 'pcs' : 'tk', hind: 0, tellimus: '' }); S.dirty = true; renderA(); };
-  $('save').onclick = () => saveA();
+  $('addRow').onclick = () => { readHead(); a.arve_read.push(K ? { nimetus: a.keel === 'en' ? 'Credit' : 'Hinnaalandus', kogus: -1, uhik: a.keel === 'en' ? 'pcs' : 'tk', hind: 0, tellimus: '' } : { nimetus: a.keel === 'en' ? 'Transport' : 'Transport', kogus: 1, uhik: a.keel === 'en' ? 'pcs' : 'tk', hind: 0, tellimus: '' }); renderA(); svMark(); };
   $('issue').onclick = issueA;
-  $('aD').onchange = () => { readHead(); const k = a.kliendid || {}; a.maksetahtaeg = addDays(a.kuupaev, k.maksetahtaeg_paevi ?? 14); if (a.km_liik === 'tavaline') a.km_maar = kmRate(a.kuupaev); S.dirty = true; renderA(); };
-  $('aKm').onchange = () => { readHead(); a.km_maar = a.km_liik === 'tavaline' ? kmRate(a.kuupaev) : 0; S.dirty = true; renderA(); };
-  ['aK', 'aT', 'aL', 'aM', 'aP'].forEach((id) => $(id) && $(id).addEventListener('change', () => { S.dirty = true; readHead(); }));
+  $('aD').onchange = () => { readHead(); const k = a.kliendid || {}; a.maksetahtaeg = addDays(a.kuupaev, k.maksetahtaeg_paevi ?? 14); if (a.km_liik === 'tavaline') a.km_maar = kmRate(a.kuupaev); renderA(); svMark(); };
+  $('aKm').onchange = () => { readHead(); a.km_maar = a.km_liik === 'tavaline' ? kmRate(a.kuupaev) : 0; renderA(); svMark(); };
+  ['aK', 'aT', 'aL', 'aM', 'aP'].forEach((id) => $(id) && $(id).addEventListener('change', () => { readHead(); svMark(); }));
 }
 function readHead() {
   if (!$('aK')) return;
@@ -435,7 +435,22 @@ function readHead() {
   a.keel = $('aL').value; a.km_liik = $('aKm').value; a.markused = $('aM').value;
   if ($('aP')) a.pohjus = $('aP').value;
 }
-async function saveA(silent) {
+// 30.11: automaatne salvestamine – iga muudatus salvestub ise (Salvesta nuppu pole); Väljasta / PDF / tagasi ootavad salvestuse ära
+S.sv = 'ok';
+const svHtml = () => '<span class="svst sv-' + S.sv + '" id="svSt">' + ({ ok: '✓ Salvestatud', wait: 'Salvestan…', err: 'Salvestamata – kontrolli' }[S.sv]) + '</span>';
+const svShow = (st) => { S.sv = st; const el = $('svSt'); if (el) el.outerHTML = svHtml(); };
+function svMark() { S.dirty = true; svShow('wait'); clearTimeout(svMark._t); svMark._t = setTimeout(() => svFlush(), 700); }
+async function svFlush() {
+  clearTimeout(svMark._t);
+  while (S.svBusy) await S.svBusy;
+  if (!S.dirty) { if (S.sv !== 'err') svShow('ok'); return S.sv !== 'err'; }
+  S.dirty = false; svShow('wait');
+  S.svBusy = saveA(true, true); const ok = await S.svBusy; S.svBusy = null;
+  if (!ok) { S.dirty = true; svShow('err'); return false; }
+  if (S.dirty) return svFlush();
+  svShow('ok'); return true;
+}
+async function saveA(silent, quiet) {
   readHead(); const a = S.a, s = sums(a);
   try {
     let r = await sb.from('arved').update({ kontakt_id: a.kontakt_id, kuupaev: a.kuupaev, maksetahtaeg: a.maksetahtaeg, keel: a.keel, km_liik: a.km_liik, km_maar: a.km_maar,
@@ -443,19 +458,21 @@ async function saveA(silent) {
     for (let i = 0; i < a.arve_read.length; i++) {
       const row = a.arve_read[i]; if (!String(row.nimetus || '').trim()) continue;
       const pl = { nimetus: row.nimetus.trim(), kogus: row.kogus, uhik: row.uhik || 'tk', hind: row.hind || 0, tellimus: (row.tellimus || '').trim() || null, jrk: i + 1 };
-      r = row.id ? await sb.from('arve_read').update(pl).eq('id', row.id) : await sb.from('arve_read').insert({ ...pl, arve_id: a.id, saatelehe_rida_id: row.saatelehe_rida_id || null, rida_id: row.rida_id || null });
+      r = row.id ? await sb.from('arve_read').update(pl).eq('id', row.id) : await sb.from('arve_read').insert({ ...pl, arve_id: a.id, saatelehe_rida_id: row.saatelehe_rida_id || null, rida_id: row.rida_id || null }).select('id').single();
       if (r.error) throw r.error;
+      if (!row.id && r.data) { row.id = r.data.id; if (!a.arve_read.includes(row)) { S.removed.push(row.id); S.dirty = true; } }   // vahepeal eemaldatud
     }
-    if (S.removed.length) { r = await sb.from('arve_read').delete().in('id', S.removed); if (r.error) throw r.error; }
+    const del = S.removed.splice(0);
+    if (del.length) { r = await sb.from('arve_read').delete().in('id', del); if (r.error) { S.removed.push(...del); throw r.error; } }
     if (!silent) toast('Salvestatud');
-    await openA(a.id, true); return true;
+    if (!quiet) await openA(a.id, true); return true;
   } catch (err) { toast(err.message, true); return false; }
 }
 async function issueA() {
   if (!S.a.arve_read.length) return toast('Lisa enne väljastamist read', true);
   if (isK(S.a) && !(($('aP') ? $('aP').value : S.a.pohjus) || '').trim()) return toast('Kreeditarvel peab olema põhjus', true);
   if (S.a.arve_read.some((r) => !Number(r.hind))) { if (!confirm('Mõnel real on hind 0. Väljastada ikkagi?')) return; }
-  if (!(await saveA(true))) return;
+  if (!(await svFlush())) return;
   const { error } = await sb.from('arved').update({ olek: 'valjastatud' }).eq('id', S.a.id);
   if (error) return toast(error.message, true);
   toast(isK(S.a) ? 'Kreeditarve väljastatud' + (Number(S.a.tasaarveldatud) > 0 ? ', tasaarveldatud arvega ' + (S.a.viide ? S.a.viide.nr : '') : '') : 'Arve väljastatud'); await openA(S.a.id, true);
@@ -539,7 +556,7 @@ async function pickSl(only) {
     ids.forEach((id) => { const r = cand.find((x) => x.id === id), t = r.tellimuse_read || {};
       a.arve_read.push({ nimetus: t.nimetus + (t.revisjon ? ' rev ' + t.revisjon : ''), kogus: Number(r.kogus), uhik: t.uhik || 'tk', hind: Number(t.tk_hind || 0),
         tellimus: t.tellimused?.kliendi_tellimus || t.tellimused?.nr || '', saatelehe_rida_id: r.id, rida_id: r.rida_id, saatelehe_read: { saatelehed: { nr: r.saatelehed.nr } } }); });
-    close(); if (ids.length) { S.dirty = true; if (await saveA(true)) toast(ids.length + ' rida lisatud'); }
+    close(); if (ids.length) { S.dirty = true; if (await svFlush()) { toast(ids.length + ' rida lisatud'); await openA(S.a.id, true); } }
   });
 }
 
@@ -630,7 +647,7 @@ async function mailA() {
 
 start();
 // 10.11: salvestamata muudatused – hoiatus ka siis, kui lahkutakse menüü / Avalehe / akna sulgemise kaudu (lehe sees küsib „← tagasi“)
-window.addEventListener('beforeunload', (e) => { if (S.dirty && document.getElementById('back')) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', (e) => { if ((S.dirty || S.svBusy) && document.getElementById('back')) { e.preventDefault(); e.returnValue = ''; } });
 </script>
 </body>
 </html>

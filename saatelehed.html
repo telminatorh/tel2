@@ -37,6 +37,7 @@
   .btn { height: 36px; padding: 0 14px; border: 1px solid var(--line2); background: var(--panel); font-weight: 600; }
   .btn:hover { border-color: var(--ink); }
   .btn.green { color: var(--done); border-color: var(--done); }
+  .svst { align-self: center; font-size: 12.5px; color: var(--done); white-space: nowrap; } .svst.sv-wait { color: var(--muted); } .svst.sv-err { color: var(--late); font-weight: 600; }   /* 30.11: automaatne salvestamine */
   .btn.del { color: var(--late); } .btn.del:hover { background: #FFF1F1; border-color: var(--late); }   /* 16.11: kustuta / tühista alati üleval staatuse kõrval */
   .err { color: var(--late); font-size: 13px; min-height: 16px; }
   .top { height: 52px; display: flex; align-items: center; gap: 20px; padding: 0 20px; background: #161616; color: #F4F4F4; }
@@ -284,7 +285,7 @@ async function openSl(id, noPush) {
   if (!noPush) history.pushState(null, '', '?id=' + id);
   data.saatelehe_read.sort((a, b) => (a.tellimuse_read?.tellimused?.nr || '').localeCompare(b.tellimuse_read?.tellimused?.nr || '', 'et', { numeric: true }) || a.id - b.id);
   data.saatelehe_read.forEach((r) => { r.saved = Number(r.kogus); });
-  S.sl = data; S.removed = []; S.dirty = false;
+  S.sl = data; S.removed = []; S.dirty = false; S.sv = 'ok';
   const paths = data.saatelehe_read.map((r) => r.tellimuse_read?.joonised?.pisipilt_path).filter(Boolean);
   S.urls = {};
   if (paths.length) { const { data: u } = await sb.storage.from('joonised').createSignedUrls(paths, 3600); (u || []).forEach((x) => { if (x.signedUrl) S.urls[x.path] = x.signedUrl; }); }
@@ -301,7 +302,7 @@ function renderSl() {
     '<div class="bar"><button type="button" class="btn" id="back">← Saatelehed</button><h2 class="mono">' + esc(p.nr) + '</h2><span class="tag o-' + p.olek + '">' + OLEK[p.olek] + '</span>' + (E ? '<button type="button" class="btn del" id="delDoc" title="Kustuta see koostamisel saateleht (read vabanevad)">Kustuta mustand</button>' : '') + '<span class="sp"></span>' +
       '<button type="button" class="btn" id="lbl">Kleebised</button><button type="button" class="btn" id="pdfBtn">PDF</button>' +
       (p.olek === 'valjastatud' && canEdit() ? '<button type="button" class="primary" id="toInv">Koosta arve</button>' : '') +
-      (E ? '<button type="button" class="btn" id="save">Salvesta</button><button type="button" class="primary" id="issue">Väljasta</button>' : '') + '</div>' +
+      (E ? svHtml() + '<button type="button" class="primary" id="issue">Väljasta</button>' : '') + '</div>' +
     (p.olek === 'valjastatud' ? '<div class="lock"><span>Saateleht on väljastatud ja lukus.</span>' + (canEdit() ? '<button type="button" class="btn" id="reopen">Ava muutmiseks</button>' : '') + '</div>' : '') +
     '<div class="head">' +
       '<div class="field"><label>Klient</label><input value="' + esc(p.kliendid?.nimi || '') + '" disabled></div>' +
@@ -325,8 +326,8 @@ function renderSl() {
       }).join('') : '<tr><td colspan="9" class="empty">Ridu pole. Vajuta "Lisa tooteid".</td></tr>') +
     '</tbody></table></div>' +
     '<div class="foot">' + (E ? '<button type="button" class="btn" id="add">+ Lisa tooteid</button>' : '') + '<span class="sum">' + rows.length + ' positsiooni, ' + kog(total) + ' tk</span></div>';
-  $('back').onclick = () => { if (S.dirty && !confirm('Salvestamata muudatused lähevad kaotsi. Jätkata?')) return; loadList(); };
-  $('pdfBtn').onclick = async () => { try { if (E && S.dirty && !(await saveSl(true))) return; download(await slPdf(S.sl), S.sl.nr + '.pdf'); } catch (err) { toast('PDF-i ei saanud teha: ' + err.message, true); } };
+  $('back').onclick = async () => { if (!(await svFlush()) && !confirm('Muudatusi ei saanud salvestada. Lahkuda ikkagi?')) return; loadList(); };
+  $('pdfBtn').onclick = async () => { try { if (E && !(await svFlush())) return; download(await slPdf(S.sl), S.sl.nr + '.pdf'); } catch (err) { toast('PDF-i ei saanud teha: ' + err.message, true); } };
   $('lbl').onclick = labels;
   if ($('toInv')) $('toInv').onclick = () => { location.href = 'arved.html?sl=' + p.id; };
   if ($('delDoc')) $('delDoc').onclick = (window.TelYhine ? TelYhine.kord : (f) => f)(async () => {   // 16.11: kogemata loodud mustandi saab ära visata
@@ -339,37 +340,53 @@ function renderSl() {
   if (!E) return;
   const tb = $('main').querySelector('table.rows tbody');
   tb.onchange = (e) => { const t = e.target; if (t.dataset.i === undefined) return; const r = rows[Number(t.dataset.i)]; const v = num(t.value);
-    if (!v || v <= 0) { toast('Kogus peab olema suurem kui 0', true); t.value = numIn(r.kogus); return; } r.kogus = v; S.dirty = true; readHead(); renderSl(); };
-  tb.onclick = (e) => { const d = e.target.closest('[data-del]'); if (!d) return; const i = Number(d.dataset.del); if (rows[i].id) S.removed.push(rows[i].id); rows.splice(i, 1); S.dirty = true; readHead(); renderSl(); };
+    if (!v || v <= 0) { toast('Kogus peab olema suurem kui 0', true); t.value = numIn(r.kogus); return; } r.kogus = v; readHead(); renderSl(); svMark(); };
+  tb.onclick = (e) => { const d = e.target.closest('[data-del]'); if (!d) return; const i = Number(d.dataset.del); if (rows[i].id) S.removed.push(rows[i].id); rows.splice(i, 1); readHead(); renderSl(); svMark(); };
   $('add').onclick = () => { readHead(); pickItems(); };
-  $('save').onclick = () => saveSl();
   $('issue').onclick = async () => {
     if (!rows.length) return toast('Lisa enne väljastamist read', true);
-    if (!(await saveSl(true))) return;
+    if (!(await svFlush())) return;
     const { error } = await sb.from('saatelehed').update({ olek: 'valjastatud' }).eq('id', p.id);
     if (error) return toast(error.message, true);
     toast('Saateleht väljastatud'); await openSl(p.id, true);
     try { download(await slPdf(S.sl), S.sl.nr + '.pdf'); } catch (err) { toast('PDF-i ei saanud teha: ' + err.message, true); }
   };
-  ['sK', 'sD', 'sP', 'sM'].forEach((id) => $(id).addEventListener('change', () => { S.dirty = true; }));
+  ['sK', 'sD', 'sP', 'sM'].forEach((id) => $(id).addEventListener('change', () => { readHead(); svMark(); }));
 }
 function readHead() {
   if (!$('sK')) return;
   const p = S.sl; p.kontakt_id = Number($('sK').value) || null; p.kuupaev = $('sD').value || today(); p.pakke = parseInt($('sP').value, 10) || null; p.markused = $('sM').value;
 }
-async function saveSl(silent) {
+// 30.11: automaatne salvestamine – iga muudatus salvestub ise (Salvesta nuppu pole); Väljasta / PDF / tagasi ootavad salvestuse ära
+S.sv = 'ok';
+const svHtml = () => '<span class="svst sv-' + S.sv + '" id="svSt">' + ({ ok: '✓ Salvestatud', wait: 'Salvestan…', err: 'Salvestamata – kontrolli' }[S.sv]) + '</span>';
+const svShow = (st) => { S.sv = st; const el = $('svSt'); if (el) el.outerHTML = svHtml(); };
+function svMark() { S.dirty = true; svShow('wait'); clearTimeout(svMark._t); svMark._t = setTimeout(() => svFlush(), 700); }
+async function svFlush() {
+  clearTimeout(svMark._t);
+  while (S.svBusy) await S.svBusy;
+  if (!S.dirty) { if (S.sv !== 'err') svShow('ok'); return S.sv !== 'err'; }
+  S.dirty = false; svShow('wait');
+  S.svBusy = saveSl(true, true); const ok = await S.svBusy; S.svBusy = null;
+  if (!ok) { S.dirty = true; svShow('err'); return false; }
+  if (S.dirty) return svFlush();
+  svShow('ok'); return true;
+}
+async function saveSl(silent, quiet) {
   readHead(); const p = S.sl;
   const over = p.saatelehe_read.find((r) => Number(r.kogus) > maxFor(r) + 0.0001);
   if (over) { toast(over.tellimuse_read.nimetus + ': rohkem kui tellitud (järel ' + kog(maxFor(over)) + ')', true); return false; }
   try {
     let r = await sb.from('saatelehed').update({ kontakt_id: p.kontakt_id, kuupaev: p.kuupaev, pakke: p.pakke, markused: (p.markused || '').trim() || null }).eq('id', p.id); if (r.error) throw r.error;
     for (const row of p.saatelehe_read) {
-      r = row.id ? await sb.from('saatelehe_read').update({ kogus: row.kogus }).eq('id', row.id) : await sb.from('saatelehe_read').insert({ saateleht_id: p.id, rida_id: row.rida_id, kogus: row.kogus });
+      r = row.id ? await sb.from('saatelehe_read').update({ kogus: row.kogus }).eq('id', row.id) : await sb.from('saatelehe_read').insert({ saateleht_id: p.id, rida_id: row.rida_id, kogus: row.kogus }).select('id').single();
       if (r.error) throw r.error;
+      if (!row.id && r.data) { row.id = r.data.id; if (!p.saatelehe_read.includes(row)) { S.removed.push(row.id); S.dirty = true; } }   // vahepeal eemaldatud
     }
-    if (S.removed.length) { r = await sb.from('saatelehe_read').delete().in('id', S.removed); if (r.error) throw r.error; }
+    const del = S.removed.splice(0);
+    if (del.length) { r = await sb.from('saatelehe_read').delete().in('id', del); if (r.error) { S.removed.push(...del); throw r.error; } }
     if (!silent) toast('Salvestatud');
-    await openSl(p.id, true); return true;
+    if (!quiet) await openSl(p.id, true); return true;
   } catch (err) { toast(err.message, true); return false; }
 }
 
@@ -453,7 +470,7 @@ async function pickItems() {
       add.push(r);
     }
     close();
-    if (add.length) { S.dirty = true; if (await saveSl(true)) toast(add.length + ' rida lisatud'); }
+    if (add.length) { S.dirty = true; if (await svFlush()) { toast(add.length + ' rida lisatud'); await openSl(S.sl.id, true); } }
   });
 }
 
@@ -488,7 +505,7 @@ async function labels() {
 
 start();
 // 10.11: salvestamata muudatused – hoiatus ka siis, kui lahkutakse menüü / Avalehe / akna sulgemise kaudu (lehe sees küsib „← tagasi“)
-window.addEventListener('beforeunload', (e) => { if (S.dirty && document.getElementById('back')) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', (e) => { if ((S.dirty || S.svBusy) && document.getElementById('back')) { e.preventDefault(); e.returnValue = ''; } });
 </script>
 </body>
 </html>
