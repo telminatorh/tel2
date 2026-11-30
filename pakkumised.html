@@ -1188,7 +1188,7 @@ async function telDialog() {
     const out = sel.map(({ r, i }) => { const t = Number((bg.querySelector('input[name="t' + i + '"]:checked') || {}).value || 1);
       return { nimetus: r.nimetus, revisjon: r.revisjon || null, kogus: tq(r, t), uhik: r.uhik || 'tk', tk_hind: Number(r['hind' + t]) || 0, materjal_id: r.materjal_id, materjali_hind: r.materjali_hind,
         pink_id: r.allhange ? null : r.pink_id, allhange: !!r.allhange, tarnija_id: r.allhange ? r.tarnija_id : null, teostaja_id: r.allhange ? null : r.teostaja_id, pinnakate: r.pinnakate || null,
-        ostuhind: (Number(r.pinnakatte_hind) || 0) + (Number(r.ost_hind) || 0) || null, markused: r.kirjeldus || null }; });
+        ostuhind: (Number(r.pinnakatte_hind) || 0) + (Number(r.ost_hind) || 0) || null, markused: r.kirjeldus || null, seadistus_h: r.allhange ? null : (Number(r.seadistus_h) || null) }; });   // seadistus (sql 73)
     const payload = { pk_id: Q.id, pk_nr: Q.nr, klient_id: Q.klient_id, kontakt_id: Q.kontakt_id, kliendi_tellimus: bg.querySelector('#tKt').value.trim(), tarneaeg: bg.querySelector('#tTa').value || null, rows: out, at: Date.now() };
     try { sessionStorage.setItem('tel2.pakkumine', JSON.stringify(payload)); } catch (er) { toast('Brauser ei luba andmeid edasi anda (privaatne aken?)', true); return; }
     location.href = 'tellimused.html?uus&pakkumine=' + Q.id;

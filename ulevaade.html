@@ -58,6 +58,9 @@
   .bdg b { font-family: var(--mono); margin-left: 6px; color: var(--muted); } .bdg.hot { border-color: var(--late); } .bdg.hot b { color: var(--late); }
   .bdg:hover { border-color: var(--ink); }
   table.pos tr.rk td { background: #FFD7D9 !important; } table.pos tr.rk td:first-child { box-shadow: inset 4px 0 0 #DA1E28; }
+  .rtag.pt { background: #6929C4; cursor: pointer; } .rtag.seo { background: #FCF4D6; color: #8E6A00; border: 1px solid #F1C21B; cursor: pointer; } .rtag.seo:hover { background: #F1C21B; color: #161616; }   /* partiid (sql 73) */
+  .ptc { display: flex; gap: 10px; align-items: flex-start; padding: 7px 9px; border: 1px solid var(--line); font-size: 13px; color: var(--ink) !important; flex-direction: row !important; cursor: pointer; }
+  .ptc input { width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; } .ptc small { display: block; color: var(--muted); font-size: 12px; }
   .rtag.pkt { background: #F1C21B; color: #161616; } tr.pkt select[data-e="pinnakate"] { background: #FCF4D6; border-color: #B28600; font-weight: 600; }   /* 16.11: pinnakatte tellimus tegemata */
   .rtag { display: inline-block; font-size: 10px; font-weight: 700; color: #fff; background: #DA1E28; padding: 0 5px; margin-right: 5px; vertical-align: 1px; letter-spacing: .3px; font-family: 'IBM Plex Sans', sans-serif; }
   table.sv { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -589,7 +592,7 @@ async function fetchAll(mk) {
 }
 async function load() {
   if (!LK.pingid.length) await loadLookups();
-  const cols = (S.noV50 ? '' : 'pinnakatte_hind,') + (S.noV48 ? '' : 'ohk_tunnihind,') + (S.noV47 ? '' : 'liik,arvele,koost_id,') + (S.noV42 ? '' : 'laost,') + (S.noJrk ? '' : 'jrk,') + (S.noV26 ? '' : 'tehtud_pct,materjal_saabub,') + (S.noV29 ? '' : 'tarnija_id,') + (S.noV30 ? '' : 'valjamakse_id,vm:ostuarved(kuupaev),') + (S.noV41 ? '' : 'aj_arve_id,aj:aj_arved(nr,olek,tasutud_kp),') + (S.noV32 ? '' : 'auto_valjad,') + (S.noV36 ? '' : 'rekl_id,') + 'id,nimetus,kogus,uhik,tahtaeg,norm,staatus,hind_kokku,pinnakate,allhange,allhankija,revisjon,markused,tk_hind,ostuhind,tegelik_aeg,tarnitud,tellimus_id,pink_id,teostaja_id,materjal_id,materjali_hind,tellimused(id,nr,tarneaeg,kliendi_tellimus,loodud,kliendid(nimi)),pingid(nimi),profiilid!tellimuse_read_teostaja_id_fkey(nimi),joonised(pisipilt_path,pdf_path,failinimi)';
+  const cols = (S.noV50 ? '' : 'pinnakatte_hind,') + (S.noV48 ? '' : 'ohk_tunnihind,') + (S.noV47 ? '' : 'liik,arvele,koost_id,') + (S.noV42 ? '' : 'laost,') + (S.noJrk ? '' : 'jrk,') + (S.noV26 ? '' : 'tehtud_pct,materjal_saabub,') + (S.noV29 ? '' : 'tarnija_id,') + (S.noV30 ? '' : 'valjamakse_id,vm:ostuarved(kuupaev),') + (S.noV41 ? '' : 'aj_arve_id,aj:aj_arved(nr,olek,tasutud_kp),') + (S.noV32 ? '' : 'auto_valjad,') + (S.noV36 ? '' : 'rekl_id,') + (S.noV73 ? '' : 'partii_id,seadistus_h,partiid(seadistus_h),') + 'id,nimetus,kogus,uhik,tahtaeg,norm,staatus,hind_kokku,pinnakate,allhange,allhankija,revisjon,markused,tk_hind,ostuhind,tegelik_aeg,tarnitud,tellimus_id,pink_id,teostaja_id,materjal_id,materjali_hind,tellimused(id,nr,tarneaeg,kliendi_tellimus,loodud,kliendid(nimi)),pingid(nimi),profiilid!tellimuse_read_teostaja_id_fkey(nimi),joonised(pisipilt_path,pdf_path,failinimi)';
   const d90 = new Date(Date.now() - 90 * 86400000).toISOString();
   const mk = () => {
     let q = sb.from('tellimuse_read').select(cols).order('id');
@@ -618,10 +621,12 @@ async function load() {
   }
   if (error && !S.noJrk && /jrk/.test(error.message)) { S.noJrk = true; return load(); }   // sql 23 käivitamata
   if (error && !S.noV26 && /tehtud_pct|materjal_saabub/.test(error.message)) { S.noV26 = true; return load(); }   // sql 26 käivitamata
+  if (error && !S.noV73 && /partii|seadistus_h/.test(error.message)) { S.noV73 = true; return load(); }   // sql 73 käivitamata
   if (error) { $('list').innerHTML = (window.TelYhine ? TelYhine.viga(error) : '<div class="empty">' + esc(error.message) + '</div>'); return; }
   S.rows = (data || []).map((r) => ({ ...r, del: Number(r.tarnitud || 0) >= Number(r.kogus || 0) - 0.0001, normRaw: r.norm, norm: Number(r.norm || 0), hind: r.arvele === false ? 0 : Number(r.hind_kokku || 0), tel: r.tellimused?.nr || '', kt: r.tellimused?.kliendi_tellimus || '', klient: r.tellimused?.kliendid?.nimi || '',
     teostaja: r.allhange ? tarnNimi(r, 'Allhange') : (r.profiilid?.nimi || 'Määramata'), pink: r.allhange ? (ajT(r.tarnija_id) ? 'Alljonks' : 'Allhange') : (r.pingid?.nimi || 'Määramata'), tarnija: tarnNimi(r, 'Määramata'), grupp: tarnGrupp(r) })).map((r) => ({ ...r, tasu: tasuSt(r) }));
   S.kn = new Map(S.rows.filter((r) => r.liik === 'koost').map((r) => [r.id, r.nimetus]));   // koostude nimed (sql 47)
+  ptPrep();   // partiid (sql 73)
   // 16.11 (sql 70): mees märkis OK, real on pinnakate, aga pinnakatte ostutellimust pole → kollane märge, näha ka vaates „Töös“ ja „Pinnakattes“
   S.pkT = new Set();
   if (!AH && !S.noV70 && S.rows.some((r) => r.staatus === 'ok' && r.pinnakate)) {
@@ -782,9 +787,10 @@ function opts(list, val, lab, empty) {
 // eeldatav valmimine (plaan.js) – sama arvutus mis Tööde lehel
 function calcProg() {
   const since = {}; Object.keys(S.sinceAt || {}).forEach((k) => { const [id, st] = k.split(':'); if (st === 'pinnakattes') since[id] = localIso(new Date(S.sinceAt[k])); });
-  S.prog = TelPlaan.prognoos(S.rows, LK.profiilid.filter((p) => p.roll === 'toomees'), { lvs: S.lvs, extra: S.ex, pk: LK.pinnakatted, sinceAt: since, seis: S.seis, A: ajA() });
+  const PR = TelPlaan.partii(S.rows);   // partii (sql 73) = üks töö, üks seadistus; prognoos kõigile partii kirjetele
+  S.prog = TelPlaan.laiendaProg(TelPlaan.prognoos(PR, LK.profiilid.filter((p) => p.roll === 'toomees'), { lvs: S.lvs, extra: S.ex, pk: LK.pinnakatted, sinceAt: since, seis: S.seis, A: ajA() }), PR);
   // prognoosi täpsus (sql 54): kord päevas taustal meelde – ainult kontor, ainult kogu töökoja vaates (allhanke vaates on read teised)
-  if (S.me && S.me.roll !== 'toomees' && !AH) TelPlaan.salvesta(sb, S.rows, LK.profiilid.filter((p) => p.roll === 'toomees'), { lvs: S.lvs, extra: S.ex, pk: LK.pinnakatted, sinceAt: since, seis: S.seis, A: ajA() });
+  if (S.me && S.me.roll !== 'toomees' && !AH) TelPlaan.salvesta(sb, PR, LK.profiilid.filter((p) => p.roll === 'toomees'), { lvs: S.lvs, extra: S.ex, pk: LK.pinnakatted, sinceAt: since, seis: S.seis, A: ajA() });
 }
 // planeerimine ajaloo järgi (sql 40, plaan.js TelPlaan.AJ) – valik koormuse real (Norm | Ajalugu), sama mis Tööde lehel
 const ajOn = () => !!S.me && S.me.roll !== 'toomees' && TelPlaan.AJ.on();
@@ -856,7 +862,7 @@ function renderRows() {
     const matIn = E ? '<input class="ed num' + (isAu(r, 'materjali_hind') ? ' au' : '') + '" data-e="materjali_hind" data-id="' + r.id + '" value="' + esc(numIn(r.materjali_hind)) + '" title="' + esc((mat ? mat.nimetus + '. ' : '') + 'Topeltklõps avab materjali kalkulaatori') + '" aria-label="Materjali hind">' : esc(numIn(r.materjali_hind));
     const normIn = E ? '<input class="ed num norm" data-e="norm" data-id="' + r.id + '" value="' + esc(numIn(r.normRaw)) + '" aria-label="Norm">' : h1(r.norm);
     const img = '<td>' + (u ? '<img class="th" data-pdf="' + r.id + '" src="' + esc(u) + '" alt="" loading="lazy" title="Klõps avab joonise suurelt">' : '<span class="ph"></span>') + '</td>';
-    const nmTd = '<td class="nm" data-row="' + r.id + '" title="Topeltklõps: muuda positsiooni" style="cursor:pointer">' + (r.rekl_id ? '<span class="rtag" title="Reklamatsioon – ümbertegemine">REKL</span>' : '') + pkTag(r) + ktag(r) + esc(r.nimetus) + (r.revisjon ? ' <small style="color:var(--muted);font-weight:400">rev ' + esc(r.revisjon) + '</small>' : '') + (Number(r.laost) > 0 ? ' <small style="color:#8E6A00;font-weight:600" title="Laost võetud (sql 42) – toota ainult ülejäänud">📦 laost ' + esc(String(Number(r.laost)).replace('.', ',')) + '</small>' : '') + '</td>';
+    const nmTd = '<td class="nm" data-row="' + r.id + '" title="Topeltklõps: muuda positsiooni" style="cursor:pointer">' + (r.rekl_id ? '<span class="rtag" title="Reklamatsioon – ümbertegemine">REKL</span>' : '') + pkTag(r) + ktag(r) + ptTag(r) + esc(r.nimetus) + (r.revisjon ? ' <small style="color:var(--muted);font-weight:400">rev ' + esc(r.revisjon) + '</small>' : '') + (Number(r.laost) > 0 ? ' <small style="color:#8E6A00;font-weight:600" title="Laost võetud (sql 42) – toota ainult ülejäänud">📦 laost ' + esc(String(Number(r.laost)).replace('.', ',')) + '</small>' : '') + '</td>';
     if (AH) {
       const tarn = !r.allhange ? '<span style="color:var(--muted)">' + esc(r.teostaja) + '</span>' : !E ? esc(r.tarnija) : S.noV29
         ? '<input class="ed txt" data-e="allhankija" data-id="' + r.id + '" value="' + esc(r.allhankija || '') + '" placeholder="Allhankija" aria-label="Allhankija">'
@@ -877,7 +883,7 @@ function renderRows() {
     }
     return '<tr class="' + (late ? 'late' : '') + (S.pick.has(r.id) ? ' picked' : '') + (r.rekl_id ? ' rk' : '') + (S.pkT.has(r.id) ? ' pkt' : '') + '"><td><input type="checkbox" class="chk" data-chk="' + r.id + '"' + (S.pick.has(r.id) ? ' checked' : '') + ' aria-label="Vali ' + esc(r.nimetus) + '"></td><td class="mono" style="font-weight:600">' + esc(r.tel) + '</td>' + klTd(r) +
       '<td>' + pink + '</td><td>' + who + '</td><td>' + (u ? '<img class="th" data-pdf="' + r.id + '" src="' + esc(u) + '" alt="" loading="lazy" title="Klõps avab joonise suurelt">' : '<span class="ph"></span>') + '</td>' +
-      '<td class="nm" data-row="' + r.id + '" title="Topeltklõps: muuda positsiooni" style="cursor:pointer">' + (r.rekl_id ? '<span class="rtag" title="Reklamatsioon – ümbertegemine">REKL</span>' : '') + pkTag(r) + ktag(r) + esc(r.nimetus) + (r.revisjon ? ' <small style="color:var(--muted);font-weight:400">rev ' + esc(r.revisjon) + '</small>' : '') + (Number(r.laost) > 0 ? ' <small style="color:#8E6A00;font-weight:600" title="Laost võetud (sql 42) – toota ainult ülejäänud">📦 laost ' + esc(String(Number(r.laost)).replace('.', ',')) + '</small>' : '') + (mat || matW(r) ? '<small style="display:block;color:var(--muted);font-weight:400">' + (mat && isAu(r, 'materjal') ? '<span class="au" title="Leitud joonise järgi automaatselt – kontrolli">' + esc(mat.nimetus) + '</span>' : esc(mat ? mat.nimetus : '')) + (matW(r) ? ' <b style="color:#8E6A00" title="Materjal saabub ' + ddmm(r.materjal_saabub) + ' – plaan ei alusta tööd enne seda päeva">📦 ' + ddmm(r.materjal_saabub) + '</b>' : '') + (r.tehtud_pct && TOOS.includes(r.staatus) ? ' · ' + r.tehtud_pct + '% tehtud' : '') + '</small>' : (r.tehtud_pct && TOOS.includes(r.staatus) ? '<small style="display:block;color:var(--muted);font-weight:400">' + r.tehtud_pct + '% tehtud</small>' : '')) +
+      '<td class="nm" data-row="' + r.id + '" title="Topeltklõps: muuda positsiooni" style="cursor:pointer">' + (r.rekl_id ? '<span class="rtag" title="Reklamatsioon – ümbertegemine">REKL</span>' : '') + pkTag(r) + ktag(r) + ptTag(r) + esc(r.nimetus) + (r.revisjon ? ' <small style="color:var(--muted);font-weight:400">rev ' + esc(r.revisjon) + '</small>' : '') + (Number(r.laost) > 0 ? ' <small style="color:#8E6A00;font-weight:600" title="Laost võetud (sql 42) – toota ainult ülejäänud">📦 laost ' + esc(String(Number(r.laost)).replace('.', ',')) + '</small>' : '') + (mat || matW(r) ? '<small style="display:block;color:var(--muted);font-weight:400">' + (mat && isAu(r, 'materjal') ? '<span class="au" title="Leitud joonise järgi automaatselt – kontrolli">' + esc(mat.nimetus) + '</span>' : esc(mat ? mat.nimetus : '')) + (matW(r) ? ' <b style="color:#8E6A00" title="Materjal saabub ' + ddmm(r.materjal_saabub) + ' – plaan ei alusta tööd enne seda päeva">📦 ' + ddmm(r.materjal_saabub) + '</b>' : '') + (r.tehtud_pct && TOOS.includes(r.staatus) ? ' · ' + r.tehtud_pct + '% tehtud' : '') + '</small>' : (r.tehtud_pct && TOOS.includes(r.staatus) ? '<small style="display:block;color:var(--muted);font-weight:400">' + r.tehtud_pct + '% tehtud</small>' : '')) +
  '</td>' +
       '<td class="mono r kog">' + kogTxt(r) + '</td><td class="mono r">' + eur(r.tk, 2) + '</td><td class="mono r" style="font-weight:600">' + eur(r.hind, 2) + '</td>' +
       '<td class="r">' + matIn + '</td><td class="r">' + normIn + '</td>' +
@@ -1052,7 +1058,7 @@ function renderLoadAh() {
 function renderLoad() {
   if (AH) return renderLoadAh();
   const key = S.lk, g = new Map(), A = ajA();
-  S.rows.filter((r) => OPEN.includes(r.staatus) && !r.allhange).forEach((r) => {
+  TelPlaan.partii(S.rows).filter((r) => OPEN.includes(r.staatus) && !r.allhange).forEach((r) => {   // partii = üks seadistus
     const k = r[key]; if (!g.has(k)) g.set(k, { cam: 0, toos: 0, late: 0, n: 0 });
     const x = g.get(k); x[r.staatus] += A ? A.jaak(r) : r.norm; x.n++; if (r.tahtaeg && dayDiff(r.tahtaeg) < 0) x.late++;
   });
@@ -1095,6 +1101,57 @@ $('loads').addEventListener('click', async (e) => {
 function renderSide() { renderLoad(); }
 
 // ------------------------------------------------------------ sündmused
+// ---------- partiid (sql 73, 30.11): sama detaili kirjed ühe mehe juures koos – üks seadistus, Tööde lehel üks töö.
+// Ülevaates jäävad read eraldi (kliendi positsioonid); PARTII märk = rida on partiis, SEO? = sama detail on sama mehe juures veel pooleli.
+function ptPrep() {
+  S.ptN = new Map(); S.seo = S.noV73 ? new Map() : TelPlaan.seo(S.rows.filter((r) => !r.allhange));
+  S.rows.forEach((r) => { if (r.partii_id && OPEN.includes(r.staatus) && ['cam', 'toos'].includes(r.staatus)) S.ptN.set(r.partii_id, (S.ptN.get(r.partii_id) || 0) + 1); });
+}
+function ptTag(r) {
+  if (S.noV73 || !S.ptN) return '';
+  const n = r.partii_id && ['cam', 'toos'].includes(r.staatus) ? S.ptN.get(r.partii_id) || 0 : 0;
+  let h = n >= 2 ? '<span class="rtag pt" data-pt="' + r.id + '" title="Partii: ' + n + ' kirjet koos, seadistus ' + h1(r.partiid && r.partiid.seadistus_h || 0) + ' – klõps: muuda / võta kirjeid välja">PARTII ×' + n + '</span>' : '';
+  if (S.seo.get(r.id) && S.me.roll !== 'toomees') h += '<span class="rtag seo" data-pt="' + r.id + '" title="Sama detail on ' + esc(r.teostaja) + ' juures veel pooleli – klõps: seo partiiks (üks seadistus, Tööde lehel üks töö)">SEO?</span>';
+  return h;
+}
+function ptDialog(id) {
+  const r = S.rows.find((x) => x.id === id); if (!r) return;
+  const ids = new Set(S.seo.get(id) || []); if (r.partii_id) S.rows.forEach((x) => { if (x.partii_id === r.partii_id && ['cam', 'toos'].includes(x.staatus)) ids.add(x.id); }); ids.add(id);
+  const cand = S.rows.filter((x) => ids.has(x.id)).sort((a, b) => String(a.tahtaeg || '9999').localeCompare(String(b.tahtaeg || '9999')) || a.id - b.id);
+  const inPt = (x) => r.partii_id && x.partii_id === r.partii_id;
+  const s0 = r.partiid && r.partiid.seadistus_h != null ? Number(r.partiid.seadistus_h) : Math.max(0, ...cand.map((x) => Number(x.seadistus_h) || 0));
+  const bg = document.createElement('div'); bg.className = 'modal-bg';
+  bg.innerHTML = '<div class="modal" role="dialog" aria-label="Partii"><header><b>Partii: ' + esc(r.nimetus) + (r.revisjon ? ' rev ' + esc(r.revisjon) : '') + ' · ' + esc(r.teostaja) + '</b><button type="button" data-x aria-label="Sulge">×</button></header>' +
+    '<div class="mb"><small style="color:var(--muted)">Partii = üks töö mehe järjekorras: üks seadistus, staatus korraga, tööaeg jagatakse kirjetele. Saatelehel ja arvel jäävad kirjed eraldi. Linnuke maha = kirje võetakse partiist välja.</small>' +
+    cand.map((x) => '<label class="ptc"><input type="checkbox" data-pc="' + x.id + '" checked><span><b class="mono">' + esc(x.tel) + '</b> · ' + esc(x.klient || '') + '<small>' + kogTxt(x) + ' ' + esc(x.uhik || '') + ' · tähtaeg ' + esc(x.tahtaeg ? ddmm(x.tahtaeg) : '–') + ' · norm ' + h1(x.norm) + ' · ' + esc(LBL[x.staatus] || x.staatus) + (inPt(x) ? ' · partiis' : x.partii_id ? ' · teises partiis' : '') + '</small></span></label>').join('') +
+    '<div class="g2"><label>Seadistus, h (arvestatakse üks kord)<input id="ptS" inputmode="decimal" value="' + (s0 ? numIn(s0) : '') + '" placeholder="0"></label><div id="ptSum" style="align-self:end;font-size:13px;color:var(--muted)"></div></div>' +
+    '<div id="ptE" style="color:var(--late);font-size:13px"></div></div>' +
+    '<div class="ft"><button type="button" data-x>Loobu</button><button type="button" class="primary" id="ptOk">Salvesta</button></div></div>';
+  document.body.appendChild(bg);
+  const sel = () => cand.filter((x) => bg.querySelector('[data-pc="' + x.id + '"]').checked);
+  const sv = () => { const v = toNum(bg.querySelector('#ptS').value); return v === undefined ? NaN : v; };
+  const sum = () => {
+    const m = sel(), s = sv() || 0, n = m.reduce((a, x) => a + x.norm, 0), pn = m.reduce((a, x) => a + Math.max(x.norm - s, 0), 0) + s;
+    bg.querySelector('#ptSum').textContent = m.length >= 2 ? m.length + ' kirjet · norm koos ' + h1(pn) + ' (eraldi ' + h1(n) + ')' : (r.partii_id ? 'Alla kahe kirje → partii kaob' : 'Vali vähemalt kaks kirjet');
+    bg.querySelector('#ptOk').textContent = m.length >= 2 ? (r.partii_id ? 'Salvesta' : 'Seo partiiks') : 'Lahuta partii';
+    bg.querySelector('#ptOk').disabled = m.length < 2 && !r.partii_id;
+  };
+  bg.addEventListener('input', sum); bg.addEventListener('change', sum); sum();
+  const close = () => bg.remove();
+  bg.addEventListener('click', (e) => { if (e.target === bg || e.target.closest('[data-x]')) close(); });
+  bg.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  bg.querySelector('#ptOk').onclick = async () => {
+    const m = sel(), s = sv(), err = (t) => { bg.querySelector('#ptE').textContent = t; };
+    if (Number.isNaN(s) || (s !== null && !(s >= 0 && s <= 1000))) return err('Seadistus peab olema 0 … 1000 h.');
+    const btn = bg.querySelector('#ptOk'); btn.disabled = true;
+    const out = cand.filter((x) => inPt(x) && !m.includes(x));
+    for (const x of (m.length >= 2 ? out : cand.filter(inPt))) { const { error } = await sb.rpc('partii_lahuta', { p_rida: x.id }); if (error) { btn.disabled = false; return err(error.message); } }
+    if (m.length >= 2) { const { error } = await sb.rpc('partii_seo', { p_read: m.map((x) => x.id), p_seadistus: s }); if (error) { btn.disabled = false; return err(/partii_seo|schema cache/.test(error.message) ? 'Partiid vajavad andmebaasi uuendust (sql 73).' : error.message); } }
+    close(); toast(m.length >= 2 ? r.nimetus + ': partii ' + m.length + ' kirjet' : r.nimetus + ': partii lahutatud'); load();
+  };
+}
+document.addEventListener('click', (e) => { const t = e.target.closest('[data-pt]'); if (!t) return; e.preventDefault(); e.stopPropagation(); ptDialog(Number(t.dataset.pt)); }, true);   // enne rea topeltklõpsu / valikut
+document.addEventListener('dblclick', (e) => { if (e.target.closest('[data-pt]')) { e.preventDefault(); e.stopPropagation(); } }, true);
 function toast(m, bad) { const t = $('toast'); t.textContent = m; t.className = bad ? 'bad' : ''; clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = 'hidden'), 3000); }
 $('view').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { S.view = b.dataset.v; closeFpop(); renderList(); } });
 $('seg').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { S.f = b.dataset.f; S.qf = null; renderList(); } });

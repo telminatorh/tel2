@@ -377,7 +377,7 @@ function needAll() {
 }
 async function load() {
   const cols = 'id,nr,klient_id,kliendi_tellimus,tarneaeg,markused,loodud,kliendid(nimi),kontaktid(nimi),' +
-      'tellimuse_read(' + (S.noV47 === false ? 'liik,arvele,koost_id,' : '') + (S.noV42 ? '' : 'laost,') + (S.noJrk ? '' : 'jrk,') + (S.noV26 ? '' : 'tehtud_pct,materjal_saabub,') + (S.noV56 ? '' : 'prindid:joonise_prindid(aeg,kes,info,kordi),') + 'joonis_id,materjalid(nimetus),id,nimetus,revisjon,kogus,uhik,tahtaeg,staatus,hind_kokku,tarnitud,norm,allhange,allhankija,pinnakate,teostaja_id,pink_id,pingid(nimi),profiilid!tellimuse_read_teostaja_id_fkey(nimi),joonised(pisipilt_path,pdf_path))';
+      'tellimuse_read(' + (S.noV47 === false ? 'liik,arvele,koost_id,' : '') + (S.noV42 ? '' : 'laost,') + (S.noJrk ? '' : 'jrk,') + (S.noV26 ? '' : 'tehtud_pct,materjal_saabub,') + (S.noV56 ? '' : 'prindid:joonise_prindid(aeg,kes,info,kordi),') + (S.noV73 ? '' : 'partii_id,seadistus_h,partiid(seadistus_h),') + 'joonis_id,materjalid(nimetus),id,nimetus,revisjon,kogus,uhik,tahtaeg,staatus,hind_kokku,tarnitud,norm,allhange,allhankija,pinnakate,teostaja_id,pink_id,pingid(nimi),profiilid!tellimuse_read_teostaja_id_fkey(nimi),joonised(pisipilt_path,pdf_path))';
   // Supabase annab ühe päringuga kuni 1000 rida → mõlemad päringud loetakse lehekülgede kaupa
   let flt = null;
   if (!S.allLoaded) {
@@ -392,6 +392,7 @@ async function load() {
   if (error && !S.noV42 && /laost/.test(error.message)) { S.noV42 = true; return load(); }   // sql 42 käivitamata
   if (error && !S.noJrk && /jrk/.test(error.message)) { S.noJrk = true; return load(); }   // sql 23 käivitamata
   if (error && !S.noV26 && /tehtud_pct|materjal_saabub/.test(error.message)) { S.noV26 = true; return load(); }   // sql 26 käivitamata
+  if (error && !S.noV73 && /partii|seadistus_h/.test(error.message)) { S.noV73 = true; return load(); }   // sql 73 käivitamata
   if (error && !S.noV56 && /joonise_prindid|prindid/.test(error.message)) { S.noV56 = true; return load(); }   // sql 56 käivitamata
   // 10.11: päring ebaõnnestus → EI näita „Tellimusi pole veel“ (andmed on alles, neid ei saanud laadida); olemasolev nimekiri jääb ette
   if (error) { if (S.orders && S.orders.length && typeof toast === 'function') toast('Uuendamine ebaõnnestus – näed viimati laetud seisu.', true); else $('list').innerHTML = window.TelYhine ? TelYhine.viga(error) : '<div class="empty">' + esc(error.message) + '</div>'; return; }
@@ -413,8 +414,9 @@ async function load() {
   // planeerimine ajaloo järgi (sql 40), kui Tööde/Ülevaate lehel on valitud "Ajalugu" (valik jääb brauserisse meelde)
   await TelPlaan.AJ.init(sb).catch(() => null);   // ühine plaani alus (sql 43)
   if (S.me && S.me.roll !== 'toomees' && TelPlaan.AJ.on()) { const m = await TelPlaan.AJ.lae(sb, allRows, S.PA).catch((e) => ({ error: e })); S.PA = m && !m.error ? m : null; } else S.PA = null;
-  S.prog = TelPlaan.prognoos(allRows, L.profiilid.filter((x) => x.roll === 'toomees'), { lvs: L.lvs, extra: L.ex, pk: L.pk, seis: L.seis, A: S.PA });
-  TelPlaan.salvesta(sb, allRows, L.profiilid.filter((x) => x.roll === 'toomees'), { lvs: L.lvs, extra: L.ex, pk: L.pk, seis: L.seis, A: S.PA });   // prognoosi täpsus (sql 54), kord päevas taustal
+  const PR = TelPlaan.partii(allRows);   // partii (sql 73) = üks töö, üks seadistus
+  S.prog = TelPlaan.laiendaProg(TelPlaan.prognoos(PR, L.profiilid.filter((x) => x.roll === 'toomees'), { lvs: L.lvs, extra: L.ex, pk: L.pk, seis: L.seis, A: S.PA }), PR);
+  TelPlaan.salvesta(sb, PR, L.profiilid.filter((x) => x.roll === 'toomees'), { lvs: L.lvs, extra: L.ex, pk: L.pk, seis: L.seis, A: S.PA });   // prognoosi täpsus (sql 54), kord päevas taustal
   S.orders.forEach((o) => {
     const ps = o.rows.map((r) => S.prog.get(r.id)).filter(Boolean);
     o.prog = ps.length ? ps.map((p) => p.valmib).sort().pop() : null;
@@ -1354,6 +1356,7 @@ function rowPayload(r, id) {
       materjal_id: r.materjal_id, materjali_hind: r.materjali_hind, pink_id: r.pink_id, allhange: r.allhange, allhankija: r.allhankija, ...(S.noV29 ? {} : { tarnija_id: r.allhange ? r.tarnija_id || null : null }),
       teostaja_id: r.teostaja_id || null, norm: r.norm, staatus: r.staatus, pinnakate: r.pinnakate, ostuhind: r.ostuhind, markused: r.markused,
       ...(S.noV26 ? {} : { materjal_saabub: r.materjal_saabub || null }),
+      ...(S.noV73 || r.seadistus_h == null ? {} : { seadistus_h: r.seadistus_h }),   // rea seadistus (sql 73, tuleb pakkumisest) – partii seadistuse ettepanek
       ...(S.noV47 ? {} : { liik: r.liik || 'detail', arvele: r.arvele !== false, koost_id: r._p && r._p.liik === 'koost' ? r._p.id || null : null }),
       ...(S.noV27 || r.paksus === undefined ? {} : { paksus: r.paksus ?? null, laius: r.laius ?? null, pikkus: r.pikkus ?? null, keerukus: r.keerukus ?? null }) };
 }

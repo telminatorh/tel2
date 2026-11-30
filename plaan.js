@@ -339,8 +339,7 @@
       rows.forEach((r) => {
         if (!['cam', 'toos', 'ok', 'pinnakattes'].includes(r.staatus)) return;
         const n = Pn.get(r.id), a = Pa && Pa.get(r.id); if (!n && !a) return;
-        const x = { r: r.id }; if (n) { x.fn = n.fin; x.vn = n.valmib; } if (a) { x.fa = a.fin; x.va = a.valmib; }
-        out.push(x);
+        (r.pt ? r.pt.ids : [r.id]).forEach((id) => { const x = { r: id }; if (n) { x.fn = n.fin; x.vn = n.valmib; } if (a) { x.fa = a.fin; x.va = a.valmib; } out.push(x); });   // partii (sql 73): iga kirje
       });
       for (let i = 0; i < out.length; i += 500) {
         const { error } = await sb.rpc('prognoos_salvesta', { p_read: out.slice(i, i + 500) });
@@ -351,5 +350,47 @@
     } catch (e) { return e; } finally { salvBusy = false; }
   }
 
-  window.TelPlaan = { AJ, ajaloost, salvesta, holidays, isWorkday, isoWeek, daysBetween, addWorkdays, todayLeft, EDD, jaak, orderRows, plan, seisMap, seisActive, seisEnd, seisMoju, weeksN, wIdx, weekStats, pkVaru, prognoos, ACTIVE, iso, today };
+  // ---- partiid (sql 73, 30.11): sama detaili kirjed, mis on seotud ühte partiisse, plaanis ja Tööde lehel ÜKS töö
+  // partii(rows) → uus massiiv: partii (≥ 2 pooleli kirjet, sama teostaja) asendatakse ühe koondreaga (juhtrea id-ga):
+  //   kogus = summa, norm = Σ max(norm − seadistus, 0) + seadistus (üks seadistus), tähtaeg = varaseim, staatus = Töös, kui mõni on töös,
+  //   pt = { id, s (seadistus h), ids (kõik kirjed), rows (kirjed tähtaja järgi), normSum }. Ülejäänud read muutmata.
+  // seo(rows) → Map(rea id → [sama detaili pooleli kirjete id-d]) – ainult kui neid saaks veel siduda ("SEO?" märk).
+  const ptKey = (r) => r.teostaja_id + '|' + String(r.nimetus || '').trim().toLowerCase() + '|' + String(r.revisjon || '').trim().toLowerCase();
+  const ptS = (m) => { const p = m.find((r) => r.partiid && r.partiid.seadistus_h != null); if (p) return Number(p.partiid.seadistus_h) || 0; return Math.max(0, ...m.map((r) => Number(r.seadistus_h) || 0)); };
+  function partii(rows) {
+    const by = new Map();
+    rows.forEach((r) => { if (r.partii_id && r.teostaja_id && ACTIVE.includes(r.staatus)) { const k = r.partii_id + '|' + r.teostaja_id; if (!by.has(k)) by.set(k, []); by.get(k).push(r); } });
+    const map = new Map();
+    by.forEach((m) => {
+      if (m.length < 2) return;
+      m.sort((a, b) => String(a.tahtaeg || '9999').localeCompare(String(b.tahtaeg || '9999')) || a.id - b.id);
+      const lead = m.slice().sort((a, b) => (a.jrk == null) - (b.jrk == null) || (a.jrk || 0) - (b.jrk || 0) || String(a.tahtaeg || '9999').localeCompare(String(b.tahtaeg || '9999')) || a.id - b.id)[0];
+      const s = ptS(m), nSum = m.reduce((a, r) => a + (Number(r.norm) || 0), 0);
+      const norm = Math.round((m.reduce((a, r) => a + Math.max((Number(r.norm) || 0) - s, 0), 0) + s) * 100) / 100;
+      const pct = nSum ? Math.round(m.reduce((a, r) => a + (Number(r.norm) || 0) * (Number(r.tehtud_pct) || 0), 0) / nSum) : 0;
+      const due = m.map((r) => r.tahtaeg).filter(Boolean).sort()[0] || null;
+      const mat = m.map((r) => r.materjal_saabub).filter(Boolean).sort().pop() || null;
+      const syn = Object.assign({}, lead, { kogus: m.reduce((a, r) => a + (Number(r.kogus) || 0), 0), norm, tahtaeg: due, staatus: m.some((r) => r.staatus === 'toos') ? 'toos' : 'cam',
+        tehtud_pct: pct || null, materjal_saabub: mat, jrk_lukus: m.some((r) => r.jrk_lukus), pt: { id: lead.partii_id, s, ids: m.map((r) => r.id), rows: m, normSum: Math.round(nSum * 100) / 100 } });
+      m.forEach((r) => map.set(r.id, syn));
+    });
+    if (!map.size) return rows;
+    const out = []; rows.forEach((r) => { const x = map.get(r.id); if (!x) out.push(r); else if (x.id === r.id) out.push(x); });
+    return out;
+  }
+  function seo(rows) {
+    const by = new Map(), res = new Map();
+    rows.forEach((r) => { if (!r.teostaja_id || r.allhange || !ACTIVE.includes(r.staatus) || !r.nimetus) return; const k = ptKey(r); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
+    by.forEach((m) => {
+      if (m.length < 2) return;
+      const units = new Set(m.map((r) => (r.partii_id ? 'p' + r.partii_id : 'r' + r.id)));
+      if (units.size < 2) return;
+      const ids = m.map((r) => r.id); m.forEach((r) => res.set(r.id, ids));
+    });
+    return res;
+  }
+  // prognoos koondridadele → ka iga kirje id alla (Ülevaade näitab ridu eraldi)
+  function laiendaProg(P, rows) { rows.forEach((r) => { if (r.pt) { const x = P.get(r.id); if (x) r.pt.ids.forEach((id) => P.set(id, x)); } }); return P; }
+
+  window.TelPlaan = { partii, seo, laiendaProg, AJ, ajaloost, salvesta, holidays, isWorkday, isoWeek, daysBetween, addWorkdays, todayLeft, EDD, jaak, orderRows, plan, seisMap, seisActive, seisEnd, seisMoju, weeksN, wIdx, weekStats, pkVaru, prognoos, ACTIVE, iso, today };
 })();

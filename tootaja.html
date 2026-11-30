@@ -272,6 +272,18 @@
   .row.rk, .ji.rk, table.t tr.rk td { background: #FFD7D9 !important; }
   .row.rk, .ji.rk { box-shadow: inset 4px 0 0 #DA1E28; }
   .rtag.kt { background: transparent; color: #0043CE; border: 1px solid currentColor; }
+  .rtag.pt { background: #6929C4; }   /* partii (sql 73) */
+  .rtag.seo { background: #FCF4D6; color: #8E6A00; border: 1px solid #F1C21B; cursor: pointer; }
+  .rtag.seo:hover { background: #F1C21B; color: #161616; }
+  .pth .ptr b { display: inline; margin: 0; }
+  .pth .ptr { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .pth .ptr button, .pth .ptb { height: 30px; padding: 0 10px; border: 1px solid var(--line2); background: #fff; font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .pth .ptb { margin-top: 6px; color: var(--accent); }
+  .tm .ptl { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
+  .tm .ptc { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); font-size: 14px; }
+  .tm .ptc input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; }
+  .tm .ptc small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .tm .act button:disabled { opacity: .45; }
   .rtag { display: inline-block; font-size: 10px; font-weight: 700; color: #fff; background: #DA1E28; padding: 0 5px; margin-right: 5px; vertical-align: 1px; letter-spacing: .3px; }
   .hist.rkh { background: #FFF1F1; border-left: 3px solid #DA1E28; } .hist.rkh b { color: #A2191F; }
   .hist.lao { background: #EDF5FF; border-left: 3px solid #0F62FE; display: flex; align-items: center; gap: 10px; justify-content: space-between; }
@@ -952,7 +964,7 @@ $('who').addEventListener('change', (e) => { S.who = e.target.value; S.lf = null
 const monthStartIso = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toISOString(); };
 async function load() {
   S.liikC = {};   // sql 60: liikumiste vahemälu tühjaks
-  const cols = (S.noV47 ? '' : 'liik,koost_id,koost:koost_id(nimetus),') + (S.noV42 ? '' : 'laost,') + (S.noJrk ? '' : 'jrk,') + (S.noJrk || S.noV31 ? '' : 'jrk_lukus,') + (S.noV26 ? '' : 'tehtud_pct,materjal_saabub,') + (S.noV36 ? '' : 'rekl_id,') + (S.noV56 ? '' : 'prindid:joonise_prindid(aeg,kes,info,kordi),') + 'id,nimetus,kogus,uhik,tahtaeg,norm,tegelik_aeg,staatus,teostaja_id,pink_id,pinnakate,allhange,markused,pdf_tee,step_tee,revisjon,joonis_id,joonised(pisipilt_path,pdf_path,failinimi,lehti),tellimused(nr,kliendi_tellimus,kliendid(nimi)),materjalid(nimetus),pingid(nimi),profiilid!tellimuse_read_teostaja_id_fkey(nimi)';
+  const cols = (S.noV47 ? '' : 'liik,koost_id,koost:koost_id(nimetus),') + (S.noV42 ? '' : 'laost,') + (S.noJrk ? '' : 'jrk,') + (S.noJrk || S.noV31 ? '' : 'jrk_lukus,') + (S.noV26 ? '' : 'tehtud_pct,materjal_saabub,') + (S.noV36 ? '' : 'rekl_id,') + (S.noV56 ? '' : 'prindid:joonise_prindid(aeg,kes,info,kordi),') + (S.noV73 ? '' : 'partii_id,seadistus_h,partiid(seadistus_h),') + 'id,nimetus,kogus,uhik,tahtaeg,norm,tegelik_aeg,staatus,teostaja_id,pink_id,pinnakate,allhange,markused,pdf_tee,step_tee,revisjon,joonis_id,joonised(pisipilt_path,pdf_path,failinimi,lehti),tellimused(nr,kliendi_tellimus,kliendid(nimi)),materjalid(nimetus),pingid(nimi),profiilid!tellimuse_read_teostaja_id_fkey(nimi)';
   const mk = () => {
     let q = sb.from('tellimuse_read').select(cols).order('tahtaeg', { ascending: true, nullsFirst: false }).order('id');   // + id: lehekülgede kaupa lugemisel kindel järjekord
     if (S.who !== 'all') q = q.eq('teostaja_id', S.who);
@@ -968,6 +980,7 @@ async function load() {
     const m = await sb.rpc('minu_tood', { p_koik: !!S.allDone });
     if (m.error && /PGRST202|schema cache|minu_tood/.test((m.error.code || '') + ' ' + m.error.message)) S.noV72 = true;   // sql 72 käivitamata → vana päring
     else { mees72 = true; data = m.error ? null : (m.data || []); error = m.error;
+      if (data && data.length && !('partii_id' in data[0])) S.noV73 = true;   // sql 73 käivitamata → partiisid pole
       if (!S.pingid) { const pn = await sb.rpc('pingid_nimed'); if (!pn.error) S.pingid = pn.data || []; } }
   }
   if (!mees72) for (let from = 0; ; from += 1000) { const r = await mk().range(from, from + 999); if (r.error) { error = r.error; data = null; break; } data.push(...(r.data || [])); if (!r.data || r.data.length < 1000) break; }
@@ -978,11 +991,14 @@ async function load() {
   if (error && !S.noV31 && /jrk_lukus/.test(error.message)) { S.noV31 = true; return load(); }   // sql 31 käivitamata
   if (error && !S.noJrk && /jrk/.test(error.message)) { S.noJrk = true; return load(); }   // sql 23 käivitamata
   if (error && !S.noV26 && /tehtud_pct|materjal_saabub/.test(error.message)) { S.noV26 = true; return load(); }   // sql 26 käivitamata
+  if (error && !S.noV73 && /partii|seadistus_h/.test(error.message)) { S.noV73 = true; return load(); }   // sql 73 käivitamata
   if (error) { $('list').innerHTML = (window.TelYhine ? TelYhine.viga(error) : '<div class="empty">' + esc(error.message) + '</div>'); return; }
   S.rows = (data || []).map((r) => ({
     ...r, klient: r.tellimused?.kliendid?.nimi || '', tel: r.tellimused?.nr || '',
     mat: r.materjalid?.nimetus || '', pink: r.pingid?.nimi || '', teostaja: r.profiilid?.nimi || '', norm: Number(r.norm || 0)
   }));
+  // partiid (sql 73, 30.11): seotud sama detaili kirjed = ÜKS töö (koondrida juhtrea id-ga, r.pt); S.real = kõik kirjed eraldi
+  S.real = S.rows; S.rows = TelPlaan.partii(S.real); S.seo = TelPlaan.seo(S.real);
   loadShifts(); loadHool();
   // kõik lisapäringud korraga (mitte üksteise järel)
   const doneIds = S.rows.filter((r) => !ACTIVE.includes(r.staatus)).map((r) => r.id);
@@ -1176,7 +1192,7 @@ function askTime(r) {
     const bg = document.createElement('div'); bg.className = 'tm-bg';
     const nh = r.norm ? Math.floor(r.norm) : '', nm = r.norm ? Math.round((r.norm % 1) * 60) : '';
     bg.innerHTML = '<div class="tm" role="dialog" aria-label="Tegelik tööaeg"><h3>Kui kaua see töö päriselt võttis?</h3>' +
-      '<div class="sub"><b>' + esc(r.nimetus) + '</b>, ' + esc(fmt1(r.kogus).replace(',0', '')) + ' ' + esc(r.uhik) + (r.norm ? '. Norm ' + fmt1(r.norm) + ' h.' : '') + '</div>' +
+      '<div class="sub"><b>' + esc(r.nimetus) + '</b>, ' + esc(fmt1(r.kogus).replace(',0', '')) + ' ' + esc(r.uhik) + (r.norm ? '. Norm ' + fmt1(r.norm) + ' h.' : '') + (r.pt ? ' <b>Partii, ' + r.pt.ids.length + ' kirjet</b> – sisesta kogu partii aeg, see jagatakse kirjetele.' : '') + '</div>' +
       '<div class="hm"><label>Tunnid<input id="tmH" type="number" inputmode="numeric" min="0" max="999" placeholder="0"></label><b>:</b><label>Minutid<input id="tmM" type="number" inputmode="numeric" min="0" max="59" step="5" placeholder="00"></label></div>' +
       '<div class="chips">' + (r.norm ? '<button type="button" class="norm" data-h="' + nh + '" data-m="' + nm + '">Nagu norm, ' + fmt1(r.norm) + ' h</button>' : '') +
         [[0, 30], [1, 0], [2, 0], [4, 0], [8, 0]].map(([h, m]) => '<button type="button" data-h="' + h + '" data-m="' + m + '">' + (h ? h + ' h' : '') + (m ? m + ' min' : '') + '</button>').join('') + '</div>' +
@@ -1212,11 +1228,12 @@ async function setStatus(id, uus, isUndo) {
   let lao = null;
   if (uus === 'ok' && !isUndo) { askTime.lao = null; tegelik = await askTime(r); if (tegelik === null) return; r.tegelik_aeg = tegelik; lao = askTime.lao; }
   r.staatus = uus;
-  if (uus === 'ok') S.okAt[id] = new Date().toISOString();
-  if (ACTIVE.includes(uus)) delete S.okAt[id];
+  const ids = r.pt ? r.pt.ids : [id];   // partii (sql 73): kõik kirjed korraga
+  ids.forEach((x) => { if (uus === 'ok') S.okAt[x] = new Date().toISOString(); if (ACTIVE.includes(uus)) delete S.okAt[x]; });
   render(); if (S.sel === id) renderSheet();
   if (!isUndo) try { navigator.vibrate && navigator.vibrate(uus === 'ok' ? [8, 25, 8] : 6); } catch (e) {}
-  const { error } = await sb.rpc('muuda_staatus', tegelik !== null ? { p_rida: id, p_uus: uus, p_tegelik: tegelik } : { p_rida: id, p_uus: uus });
+  const { error } = r.pt ? await sb.rpc('partii_staatus', tegelik !== null ? { p_read: ids, p_uus: uus, p_tegelik: tegelik } : { p_read: ids, p_uus: uus })
+    : await sb.rpc('muuda_staatus', tegelik !== null ? { p_rida: id, p_uus: uus, p_tegelik: tegelik } : { p_rida: id, p_uus: uus });
   if (error) { r.staatus = prev; render(); if (S.sel === id) renderSheet(); return showToast({ bad: true, text: 'Ei õnnestunud', sub: error.message }); }
   if (isUndo) return hideToast();
   if (lao) {   // lisaks tehtud detailid lattu (ladu_muuda loob kirje või liidab olemasolevale)
@@ -1224,13 +1241,87 @@ async function setStatus(id, uus, isUndo) {
     if (le) showToast({ bad: true, text: 'Lattu panek ei õnnestunud', sub: le.message });
     else { showToast({ text: r.nimetus + ' OK · lattu ' + fmt1(lao.n).replace(',0', '') + ' tk', sub: (lao.a ? 'Aadress ' + lao.a + '. ' : '') + 'Kulus ' + fmt1(tegelik) + ' h. Laoseisu saad muuta Ladu all.' }); reloadLadu(); return; }
   }
-  const same = S.rows.filter((x) => x.tel === r.tel);
+  if (r.pt) { (S.real || []).forEach((x) => { if (ids.includes(x.id)) x.staatus = uus; }); if (uus === 'ok') return showToast({ text: r.nimetus + ': partii OK (' + ids.length + ' kirjet)', sub: 'Kulus ' + fmt1(tegelik) + ' h (norm ' + fmt1(r.norm) + ' h) – aeg jagati kirjetele normi järgi.', undo: { id, prev } }); }
+  const same = (S.real || S.rows).filter((x) => x.tel === r.tel);
   const ok = same.filter((x) => !ACTIVE.includes(x.staatus)).length;
   if (uus === 'ok' && ok === same.length) showToast({ line: true, text: 'Tellimus ' + r.tel + ' valmis', sub: 'Kõik ' + same.length + ' detaili OK.', undo: { id, prev } });
   else if (uus === 'ok') showToast({ text: r.nimetus + ' on OK', sub: 'Kulus ' + fmt1(tegelik) + ' h (norm ' + fmt1(r.norm) + ' h). Tellimus ' + ok + ' / ' + same.length + ' valmis.', undo: { id, prev } });
   else showToast({ text: r.nimetus + ': ' + LBL[uus], sub: 'Staatus muudetud.', undo: { id, prev } });
 }
 function nextStatus(s) { return s === 'cam' ? 'toos' : s === 'toos' ? 'ok' : s === 'ok' ? 'cam' : null; }
+
+// ------------------------------------------------------------- partiid (sql 73, 30.11): sama detaili kirjed koos
+// Seotud kirjed on Tööde lehel ÜKS töö (TelPlaan.partii): üks staatus, üks seadistus, tööaeg jagatakse kirjetele.
+// "SEO?" märk = sama detail (nimetus + rev) on sama mehe juures veel mõnel pooleli kirjel. Siduda saab kontor ja mees oma töid.
+const ptRow = (id) => (S.real || S.rows).find((x) => x.id === id);
+const ptCan = () => !S.noV73 && (OFFICE() || S.me.roll === 'toomees');
+const ptTels = (r) => [...new Set(r.pt.rows.map((x) => x.tel))].join(', ');
+function ptTag(r) {
+  let h = '';
+  if (r.pt) h += '<span class="rtag pt" title="Partii: ' + r.pt.ids.length + ' kirjet koos (' + esc(ptTels(r)) + ')">PARTII ×' + r.pt.ids.length + '</span>';
+  const c = ptCan() && S.seo && S.seo.get(r.id);
+  if (c) h += '<span class="rtag seo" data-seo="' + r.id + '" role="button" tabindex="0" title="Sama detail on veel ' + (c.length - (r.pt ? r.pt.ids.length : 1)) + ' kirjel – klõpsa, et siduda üheks partiiks">SEO?</span>';
+  return h;
+}
+function ptSheet(r) {
+  if (!r.pt) return '';
+  const can = ptCan();
+  return '<div class="hist pth"><b>Partii · ' + r.pt.ids.length + ' kirjet · seadistus ' + fmt1(r.pt.s) + ' h</b>' +
+    '<small style="display:block;margin-bottom:4px">Norm koos ' + fmt1(r.norm) + ' h (eraldi tehes ' + fmt1(r.pt.normSum) + ' h). OK märkimisel jagatakse tööaeg kirjetele.</small>' +
+    r.pt.rows.map((x) => '<div class="ptr"><span><b class="mono">' + esc(x.tel) + '</b> · ' + esc(fmt1(x.kogus).replace(',0', '')) + ' ' + esc(x.uhik) + ' · tähtaeg ' + (x.tahtaeg ? ddmm(x.tahtaeg) : '–') + ' · ' + fmt1(x.norm) + ' h</span>' +
+      (can ? '<button type="button" data-ptx="' + x.id + '" title="Võta see kirje partiist välja – see saab oma tähtaja ja seadistuse tagasi">Võta välja</button>' : '') + '</div>').join('') +
+    (can ? '<button type="button" class="ptb" data-ptedit="' + r.id + '">' + (S.seo && S.seo.get(r.id) ? 'Lisa kirjeid / muuda seadistust' : 'Muuda seadistust') + '</button>' : '') + '</div>';
+}
+function ptDialog(id) {
+  const r = S.rows.find((x) => x.id === id) || ptRow(id); if (!r) return;
+  const cand = ((S.seo && S.seo.get(r.id)) || (r.pt ? r.pt.ids : [r.id])).map(ptRow).filter(Boolean)
+    .sort((a, b) => String(a.tahtaeg || '9999').localeCompare(String(b.tahtaeg || '9999')) || a.id - b.id);
+  const inPt = (x) => r.pt && r.pt.ids.includes(x.id);
+  const s0 = r.pt ? r.pt.s : Math.max(0, ...cand.map((x) => Number(x.seadistus_h) || 0));
+  const bg = document.createElement('div'); bg.className = 'tm-bg';
+  bg.innerHTML = '<div class="tm" role="dialog" aria-label="Partii"><h3>' + (r.pt ? 'Partii: ' : 'Seo partiiks: ') + esc(r.nimetus) + (r.revisjon ? ' <small style="font-weight:500;color:var(--muted)">rev ' + esc(r.revisjon) + '</small>' : '') + '</h3>' +
+    '<div class="sub">Partii on üks töö: üks seadistus, staatus korraga. Saatelehel ja arvel jäävad kirjed eraldi.</div>' +
+    '<div class="ptl">' + cand.map((x) => '<label class="ptc"><input type="checkbox" data-pc="' + x.id + '"' + (inPt(x) || !x.partii_id || x.partii_id !== (r.pt && r.pt.id) ? ' checked' : '') + (inPt(x) ? ' disabled' : '') + '>' +
+      '<span><b class="mono">' + esc(x.tel) + '</b>' + (x.klient ? ' · ' + esc(x.klient) : '') + '<small>' + esc(fmt1(x.kogus).replace(',0', '')) + ' ' + esc(x.uhik) + ' · tähtaeg ' + (x.tahtaeg ? ddmm(x.tahtaeg) : '–') + ' · norm ' + fmt1(x.norm) + ' h · ' + esc(LBL[x.staatus] || x.staatus) + (inPt(x) ? ' · partiis' : x.partii_id ? ' · teises partiis' : '') + '</small></span></label>').join('') + '</div>' +
+    '<div class="lao"><label>Seadistus (h, üks kord)<input id="ptS" class="n" type="number" inputmode="decimal" min="0" step="0.25" value="' + (s0 ? String(s0) : '') + '" placeholder="0"></label><span id="ptSum" class="sub" style="flex:1"></span></div>' +
+    '<div class="err" id="ptE"></div><div class="act"><button type="button" id="ptX">Loobu</button><button type="button" class="ok" id="ptOk">' + (r.pt ? 'Salvesta' : 'Seo partiiks') + '</button></div></div>';
+  document.body.appendChild(bg);
+  const sel = () => cand.filter((x) => bg.querySelector('[data-pc="' + x.id + '"]').checked);
+  const sv = () => { const v = String(bg.querySelector('#ptS').value || '').replace(',', '.'); return v === '' ? null : Number(v); };
+  const sum = () => {
+    const m = sel(), s = sv() || 0, n = m.reduce((a, x) => a + x.norm, 0), k = m.reduce((a, x) => a + Number(x.kogus || 0), 0);
+    const pn = m.reduce((a, x) => a + Math.max(x.norm - s, 0), 0) + s;
+    bg.querySelector('#ptSum').textContent = m.length + ' kirjet, ' + fmt1(k).replace(',0', '') + ' ' + (m[0] ? m[0].uhik : '') + ' · norm koos ' + fmt1(pn) + ' h (eraldi ' + fmt1(n) + ' h)';
+    bg.querySelector('#ptOk').disabled = m.length < 2;
+  };
+  bg.addEventListener('input', sum); bg.addEventListener('change', sum); sum();
+  const done = () => bg.remove();
+  bg.querySelector('#ptX').onclick = done;
+  bg.addEventListener('click', (e) => { if (e.target === bg) done(); });
+  bg.addEventListener('keydown', (e) => { if (e.key === 'Escape') done(); });
+  bg.querySelector('#ptOk').onclick = async () => {
+    const m = sel(), s = sv(); const btn = bg.querySelector('#ptOk');
+    if (m.length < 2) { bg.querySelector('#ptE').textContent = 'Vali vähemalt kaks kirjet.'; return; }
+    if (s !== null && !(s >= 0 && s <= 1000)) { bg.querySelector('#ptE').textContent = 'Seadistus peab olema 0 … 1000 h.'; return; }
+    btn.disabled = true;
+    const { error } = await sb.rpc('partii_seo', { p_read: m.map((x) => x.id), p_seadistus: s });
+    if (error) { btn.disabled = false; bg.querySelector('#ptE').textContent = /partii_seo|schema cache/.test(error.message) ? 'Partiid vajavad andmebaasi uuendust (sql 73).' : error.message; return; }
+    done(); showToast({ text: r.nimetus + ': partii ' + m.length + ' kirjet', sub: 'Seadistus ' + fmt1(s || 0) + ' h arvestatakse üks kord.' }); await load();
+  };
+}
+async function ptOut(id) {
+  const x = ptRow(id); if (!x) return;
+  const { error } = await sb.rpc('partii_lahuta', { p_rida: id });
+  if (error) return showToast({ bad: true, text: 'Ei õnnestunud', sub: error.message });
+  showToast({ text: x.tel + ' ' + x.nimetus + ' võeti partiist välja', sub: 'Kirjel on jälle oma tähtaeg ja norm koos seadistusega.' });
+  await load();
+}
+document.addEventListener('click', (e) => {   // capture: enne rea avamist / staatuse nuppu
+  const a = e.target.closest('[data-seo]'); if (a) { e.preventDefault(); e.stopPropagation(); ptDialog(Number(a.dataset.seo)); return; }
+  const o = e.target.closest('[data-ptx]'); if (o) { e.preventDefault(); o.disabled = true; ptOut(Number(o.dataset.ptx)); return; }
+  const ed = e.target.closest('[data-ptedit]'); if (ed) { e.preventDefault(); ptDialog(Number(ed.dataset.ptedit)); }
+}, true);
+document.addEventListener('keydown', (e) => { const a = e.target.closest && e.target.closest('[data-seo]'); if (a && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); ptDialog(Number(a.dataset.seo)); } }, true);
 
 // ------------------------------------------------------------- teade
 function showToast(t) {
@@ -1256,7 +1347,7 @@ const dkCols = () => (window.TelVeerud ? TelVeerud.jarjestus('tood', DK) : DK);
 function rowDesk(r, sub) {
   const canTap = WORKER_ST.includes(r.staatus) || S.me.roll === 'admin';
   const done = !ACTIVE.includes(r.staatus), p = progOf(r);
-  const C = { th: '<span class="thumb">' + thumbHtml(r) + '</span>', too: '<span class="txt"><b>' + (r.rekl_id ? '<span class="rtag" title="Reklamatsioon – ümbertegemine">REKL</span>' : '') + (r.liik === 'koost' ? '<span class="rtag kt">KOOST</span>' : '') + esc(r.nimetus) + (r.revisjon ? ' <i class="rv">rev ' + esc(r.revisjon) + '</i>' : '') + '</b><small>' + esc(sub) + (r.koost && r.koost.nimetus ? ' · koostule ' + esc(r.koost.nimetus) : '') + prnTag(r) + '</small></span>',
+  const C = { th: '<span class="thumb">' + thumbHtml(r) + '</span>', too: '<span class="txt"><b>' + (r.rekl_id ? '<span class="rtag" title="Reklamatsioon – ümbertegemine">REKL</span>' : '') + (r.liik === 'koost' ? '<span class="rtag kt">KOOST</span>' : '') + ptTag(r) + esc(r.nimetus) + (r.revisjon ? ' <i class="rv">rev ' + esc(r.revisjon) + '</i>' : '') + '</b><small>' + esc(sub) + (r.koost && r.koost.nimetus ? ' · koostule ' + esc(r.koost.nimetus) : '') + prnTag(r) + '</small></span>',
     mat: '<span class="c-mat">' + (r.mat ? '<i style="background:' + matColor(matKey(r)) + '"></i>' + esc(r.mat) : '<em>–</em>') + '</span>',
     kog: '<span class="c-n">' + esc(fmt1(r.kogus).replace(',0', '')) + ' <small>' + esc(r.uhik) + '</small></span>',
     norm: '<span class="c-n">' + fmt1(r.norm) + ' <small>h</small>' + (r.tehtud_pct && !done ? '<small class="pg">' + r.tehtud_pct + '% tehtud</small>' : '') + '</span>',
@@ -1277,7 +1368,7 @@ function rowHtml(r, sub) {
   return '<div class="row' + (S.sel === r.id && isDesk() ? ' sel' : '') + (r.rekl_id ? ' rk' : '') + '">' +
     '<button type="button" class="st s-' + r.staatus + '" data-st="' + r.id + '"' + (canTap ? '' : ' disabled') + ' aria-label="Staatus: ' + LBL[r.staatus] + '">' + SHORT[r.staatus] + '</button>' +
     '<button type="button" class="open' + (done ? ' dim' : '') + '" data-open="' + r.id + '"><span class="thumb">' + thumbHtml(r) + '</span>' +
-    '<span class="txt"><b>' + (r.rekl_id ? '<span class="rtag" title="Reklamatsioon – ümbertegemine">REKL</span>' : '') + (r.liik === 'koost' ? '<span class="rtag kt">KOOST</span>' : '') + esc(r.nimetus) + '</b><small>' + esc(sub) + (r.koost && r.koost.nimetus ? ' · koostule ' + esc(r.koost.nimetus) : '') + '</small></span>' +
+    '<span class="txt"><b>' + (r.rekl_id ? '<span class="rtag" title="Reklamatsioon – ümbertegemine">REKL</span>' : '') + (r.liik === 'koost' ? '<span class="rtag kt">KOOST</span>' : '') + ptTag(r) + esc(r.nimetus) + '</b><small>' + esc(sub) + (r.koost && r.koost.nimetus ? ' · koostule ' + esc(r.koost.nimetus) : '') + '</small></span>' +
     '<span class="rt"><b style="color:' + dueColor(r) + '">' + esc(dueTxt(r)) + '</b><small>' + esc(fmt1(r.kogus).replace(',0', '')) + ' ' + esc(r.uhik) + '<span class="dnorm">, ' + fmt1(r.norm) + ' h</span></small>' +
     (progOf(r) ? '<small class="pg' + (progOf(r).late ? ' late' : '') + '" title="Eeldatav valmimine' + (progOf(r).pk ? ' koos pinnakattega' : '') + '">valmib ' + esc(progTxt(r)) + '</small>' : '') +
     (matWait(r) ? '<small class="pg mat" title="Materjal pole veel kohal">📦 saabub ' + ddmm(r.materjal_saabub) + '</small>' : '') +
@@ -2124,7 +2215,7 @@ function renderJarjekord() {
         n: '<span class="jn">' + (i + 1) + '</span>',
         st: '<button type="button" class="st s-' + r.staatus + '" data-st="' + r.id + '"' + (WORKER_ST.includes(r.staatus) || S.me.roll === 'admin' ? '' : ' disabled') + ' aria-label="Staatus: ' + LBL[r.staatus] + '">' + SHORT[r.staatus] + '</button>',
         th: '<span class="jth">' + thumbHtml(r).replace('<img ', '<img class="pvh" ') + '</span>',
-        too: '<span class="jt"><b>' + (r.rekl_id ? '<span class="rtag">REKL</span>' : '') + esc(r.nimetus) + '</b><small>' + esc(r.tel) + (r.klient ? '<span class="jkl">, ' + esc(r.klient) + '</span>' : '') + prnTag(r) + '</small></span>',
+        too: '<span class="jt"><b>' + (r.rekl_id ? '<span class="rtag">REKL</span>' : '') + ptTag(r) + esc(r.nimetus) + '</b><small>' + esc(r.tel) + (r.klient ? '<span class="jkl">, ' + esc(r.klient) + '</span>' : '') + prnTag(r) + '</small></span>',
         mat: '<span class="jc-mat">' + (r.mat ? esc(r.mat) : '<em>materjal?</em>') + '</span>',
         kog: '<span class="jc-kog">' + esc(fmt1(r.kogus).replace(',0', '')) + ' <small>' + esc(r.uhik) + '</small></span>',
         norm: '<span class="jc-norm"' + (r.tehtud_pct || ajA() ? ' title="' + (r.tehtud_pct ? 'Jääk (' + r.tehtud_pct + '% tehtud), ' : '') + 'norm ' + fmt1(r.norm) + ' h' + (ajA() ? ' · plaanis ~' + fmt1(jaak(r)) + ' h (ajaloo järgi)' : '') + '"' : '') + '>' + fmt1(njaak(r)) + ' h</span>',
@@ -2139,7 +2230,7 @@ function renderJarjekord() {
       '<span class="jn">' + (i + 1) + '</span>' +
       '<button type="button" class="st s-' + r.staatus + '" data-st="' + r.id + '"' + (WORKER_ST.includes(r.staatus) || S.me.roll === 'admin' ? '' : ' disabled') + ' aria-label="Staatus: ' + LBL[r.staatus] + '">' + SHORT[r.staatus] + '</button>' +
       '<span class="jth">' + thumbHtml(r).replace('<img ', '<img class="pvh" ') + '</span>' +
-      '<span class="jt"><b>' + (r.rekl_id ? '<span class="rtag">REKL</span>' : '') + esc(r.nimetus) + '</b><small><span class="jx"><span class="jm">' + esc(r.mat || 'materjal?') + '</span> · ' + esc(fmt1(r.kogus).replace(',0', '')) + ' ' + esc(r.uhik) + ' · </span>' + esc(r.tel) + (r.klient ? '<span class="jkl">, ' + esc(r.klient) + '</span>' : '') + '</small></span>' +
+      '<span class="jt"><b>' + (r.rekl_id ? '<span class="rtag">REKL</span>' : '') + ptTag(r) + esc(r.nimetus) + '</b><small><span class="jx"><span class="jm">' + esc(r.mat || 'materjal?') + '</span> · ' + esc(fmt1(r.kogus).replace(',0', '')) + ' ' + esc(r.uhik) + ' · </span>' + esc(r.tel) + (r.klient ? '<span class="jkl">, ' + esc(r.klient) + '</span>' : '') + '</small></span>' +
       '<span class="jc-mat">' + (r.mat ? esc(r.mat) : '<em>materjal?</em>') + '</span><span class="jc-kog">' + esc(fmt1(r.kogus).replace(',0', '')) + ' <small>' + esc(r.uhik) + '</small></span>' +
       '<span class="jr"><b' + (r.tehtud_pct || ajA() ? ' title="' + (r.tehtud_pct ? 'Jääk (' + r.tehtud_pct + '% tehtud), ' : '') + 'norm ' + fmt1(r.norm) + ' h' + (ajA() ? ' · plaanis ~' + fmt1(jaak(r)) + ' h (ajaloo järgi)' : '') + '"' : '') + '>' + fmt1(njaak(r)) + ' h</b><small class="jdue' + (due !== null && due < 0 ? ' neg' : '') + (r.tahtaeg ? '' : ' none') + '">' + (r.tahtaeg ? '<i class="jpre">tähtaeg </i>' + ddmm(r.tahtaeg) : 'tähtajata') + '</small>' + prnTag(r) +
         (j.fin ? '<small class="' + (j.late ? 'neg' : 'pos') + '"><i class="jpre">valmib </i>' + ddmm(j.fin) + (j.late ? ' (+' + j.lateDays + ' p)' : '') + '</small>' : '') + (j.seis ? '<small class="neg" title="Pink seisab – töö ootab">⛔ ' + esc(r.pink || 'pink') + ' seisab</small>' : '') + (j.mat ? '<small class="neg" title="Materjal pole kohal">📦 saabub ' + ddmm(j.mat) + '</small>' : '') + '</span>' +
@@ -2173,7 +2264,7 @@ async function jLock(id) {   // admin: pane koht lukku / võta lukust (enne salv
   const r = S.J.list.find((x) => x.id === id); if (!r) return;
   const on = !isLk(r);
   if (on) await jSave();
-  const { error } = await sb.from('tellimuse_read').update({ jrk_lukus: on }).eq('id', id);
+  const { error } = await sb.from('tellimuse_read').update({ jrk_lukus: on }).in('id', r.pt ? r.pt.ids : [id]);
   if (error) { S.J.msg = 'Lukku ei saanud muuta: ' + error.message + (/jrk_lukus/.test(error.message) ? ' (käivita sql/31)' : ''); renderJarjekord(); return; }
   r.jrk_lukus = on; S.J.msg = on ? r.nimetus + ': koht lukus (nr ' + (S.J.list.indexOf(r) + 1) + ')' : r.nimetus + ': lukk eemaldatud'; renderJarjekord();
 }
@@ -2181,7 +2272,7 @@ async function jSave() {
   if (!canOrder() || S.noJrk) return;
   const ids = S.J.list.map((r) => r.id);
   S.J.saving = true; renderJarjekord();
-  const { error } = await sb.rpc('sea_jarjekord', { p_ids: ids });
+  const { error } = await sb.rpc('sea_jarjekord', { p_ids: S.J.list.flatMap((r) => (r.pt ? r.pt.ids : [r.id])) });   // partii (sql 73): kirjed järjest
   S.J.saving = false;
   if (error) { S.J.msg = 'Ei saanud salvestada: ' + error.message + (/sea_jarjekord|function/.test(error.message) ? ' (käivita sql/23)' : ''); renderJarjekord(); return; }
   S.J.list.forEach((r, i) => { r.jrk = i + 1; }); S.J.saved = ids; renderJarjekord();
@@ -2395,7 +2486,7 @@ function nRow(r) {
     '<td class="m" style="font-weight:600">' + esc(r.tel) + '</td><td class="cl">' + esc(r.klient) + '</td><td class="m">' + esc(r.tellimused?.kliendi_tellimus || '') + '</td>' +
     '<td>' + esc(r.pink || '–') + '</td>' + (S.who === 'all' ? '<td>' + esc(r.teostaja || '–') + '</td>' : '') +
     '<td>' + (u ? '<img src="' + esc(u) + '" alt="" loading="lazy">' : '<span class="ph"></span>') + '</td>' +
-    '<td class="nm">' + esc(r.nimetus) + (r.revisjon ? ' <small class="mut" style="font-weight:400">rev ' + esc(r.revisjon) + '</small>' : '') + (r.mat ? '<small>' + esc(r.mat) + '</small>' : '') + prnTag(r) + '</td>' +
+    '<td class="nm">' + ptTag(r) + esc(r.nimetus) + (r.revisjon ? ' <small class="mut" style="font-weight:400">rev ' + esc(r.revisjon) + '</small>' : '') + (r.mat ? '<small>' + esc(r.mat) + '</small>' : '') + prnTag(r) + '</td>' +
     '<td class="n">' + esc(fmt1(r.kogus).replace(',0', '')) + ' ' + esc(r.uhik) + '</td><td class="n">' + fmt1(r.norm) + '</td>' +
     '<td class="n' + (r.tegelik_aeg && r.norm && Number(r.tegelik_aeg) > r.norm * 1.2 ? ' neg' : '') + '">' + (r.tegelik_aeg ? fmt1(Number(r.tegelik_aeg)) : '') + '</td>' +
     '<td class="m">' + (r.tahtaeg ? ddmm(r.tahtaeg) + '.' + r.tahtaeg.slice(0, 4) : '–') + '</td>' +
@@ -2432,7 +2523,7 @@ function renderSheet() {
   const desk = isDesk();
   $('detail').classList.toggle('off', narrowOn() && !r);
   if (!r) { w.classList.add('hidden'); w.innerHTML = ''; $('detail').innerHTML = '<div class="ph">Vali vasakult töö, et näha joonist ja muuta staatust.</div>'; return; }
-  const same = S.rows.filter((x) => x.tel === r.tel); const ok = same.filter((x) => !ACTIVE.includes(x.staatus)).length;
+  const same = (S.real || S.rows).filter((x) => x.tel === r.tel); const ok = same.filter((x) => !ACTIVE.includes(x.staatus)).length;
   const h = r.hist;
   const histTxt = h === undefined ? 'Otsin…' : h === false ? 'Varem tegemata, esimene kord.' :
     (h.tellimused?.nr || '') + ', ' + ddmm((h.loodud || '').slice(0, 10)) + '.' + (h.loodud ? h.loodud.slice(0, 4) : '') + ', ' + fmt1(h.kogus).replace(',0', '') + ' tk' + (h.pingid ? ', ' + h.pingid.nimi : '') + (h.norm ? ', norm ' + fmt1(h.norm) + ' h' : '') + (Number(h.tegelik_aeg) > 0 ? ', kulus ' + fmt1(h.tegelik_aeg) + ' h' : '');
@@ -2462,7 +2553,7 @@ function renderSheet() {
       (S.me.roll === 'admin' && !r.allhange ? '<div class="w3"><small>Teostaja</small><select id="shWho" aria-label="Teostaja">' + (r.teostaja_id ? '' : '<option value="">– määramata –</option>') + S.profiles.map((p) => '<option value="' + p.id + '"' + (p.id === r.teostaja_id ? ' selected' : '') + '>' + esc(p.nimi) + '</option>').join('') + (r.teostaja_id && !S.profiles.some((p) => p.id === r.teostaja_id) ? '<option value="' + r.teostaja_id + '" selected>' + esc(r.teostaja || '?') + ' (mitteaktiivne)</option>' : '') + '</select></div>' : '') +
       (progOf(r) ? '<div class="w2"><small>Eeldatav valmimine</small><b class="mono" style="color:' + (progOf(r).late ? 'var(--late)' : 'var(--done)') + '">' + esc(progTxt(r, true)) + '</b></div><div><small>Pinnakate</small><b>' + esc(r.pinnakate || '–') + '</b></div>' : '') + '</div>' +
     (r.markused ? '<div class="hist' + (r.rekl_id ? ' rkh' : '') + '"><b>' + (r.rekl_id ? 'Reklamatsioon – ümbertegemine' : 'Märkused') + '</b>' + esc(r.markused) + (r.rekl_id ? ' <a href="reklamatsioonid.html?id=' + r.rekl_id + '" style="white-space:nowrap">Ava reklamatsioon →</a>' : '') + '</div>' : '') +
-    '<div id="rkLes"></div>' + laoSheet(r) + seisSheet(r) + matSheet(r) + jaakSheet(r) + liikSheet(r) + (OFFICE() && window.TelTeekond ? '<div style="display:flex;gap:18px"><button type="button" id="tkBtn" style="height:auto;padding:2px 0;border:0;background:none;color:var(--accent);font-size:13px;font-weight:600">Rea teekond →</button>' +
+    ptSheet(r) + '<div id="rkLes"></div>' + laoSheet(r) + seisSheet(r) + matSheet(r) + jaakSheet(r) + liikSheet(r) + (OFFICE() && window.TelTeekond ? '<div style="display:flex;gap:18px"><button type="button" id="tkBtn" style="height:auto;padding:2px 0;border:0;background:none;color:var(--accent);font-size:13px;font-weight:600">Rea teekond →</button>' +
       (S.me.roll === 'admin' && ['cam', 'toos', 'ok'].includes(r.staatus) && r.liik !== 'koost' && !r.koost_id && Number(r.kogus) > 0 ? '<button type="button" id="tjBtn" title="Osa kogusest eraldi reaks (nt 6 tk 10-st on tehtud → OK)" style="height:auto;padding:2px 0;border:0;background:none;color:var(--accent);font-size:13px;font-weight:600">✂ Jaga rida</button>' : '') + '</div>' : '') +
     '<div class="hist"><b>Eelmine kord tehtud</b>' + esc(histTxt) + (histA ? '<small style="display:block;margin-top:3px' + (hA.ratio && hA.ratio > 1.2 ? ';color:var(--late)' : '') + '">' + esc(histA) + '</small>' : '') + '</div>' +
     '<div><div class="cells" style="max-width:none">' + same.map((x) => '<span class="c-' + x.staatus + '"></span>').join('') + '</div><div style="font-size:13px;color:var(--muted);margin-top:5px">' +
@@ -2521,7 +2612,7 @@ function bindWho(r) {
     const patch = { teostaja_id: v };
     if (!S.noJrk) patch.jrk = null;
     if (!S.noJrk && !S.noV31) patch.jrk_lukus = false;
-    const err = await saveRow([r.id], patch);
+    const err = await saveRow(r.pt ? r.pt.ids : [r.id], patch);   // partii: kogu partii läheb uuele mehele
     if (err) { el.disabled = false; showToast({ bad: true, text: 'Teostajat ei saanud muuta', sub: err.message }); renderSheet(); return; }
     const p = S.profiles.find((x) => x.id === v);
     showToast({ text: 'Teostaja: ' + (p ? p.nimi : 'määramata'), sub: 'Töö ' + r.id + ' ' + r.nimetus });
@@ -2544,7 +2635,8 @@ function jaakSheet(r) {
 async function setJaak(id, pct) {
   const r = S.rows.find((x) => x.id === id); if (!r) return;
   const prev = r.tehtud_pct || null; r.tehtud_pct = pct || null; render(); renderSheet();
-  const { error } = await sb.rpc('sea_tehtud', { p_id: id, p_pct: pct });
+  let error = null;
+  for (const x of (r.pt ? r.pt.ids : [id])) { ({ error } = await sb.rpc('sea_tehtud', { p_id: x, p_pct: pct })); if (error) break; }   // partii: kõik kirjed
   if (error) { r.tehtud_pct = prev; render(); renderSheet(); return showToast({ bad: true, text: 'Ei õnnestunud', sub: error.message }); }
   showToast({ text: pct ? r.nimetus + ': ' + pct + '% tehtud' : r.nimetus + ': tehtud osa nullitud', sub: pct ? 'Jääk ' + fmt1(njaak(r)) + ' normtundi' : '' });
 }
